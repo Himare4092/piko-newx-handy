@@ -1,3 +1,10 @@
+## [1.1.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.0.0...v1.1.0) (2026-12-10)
+
+### ✨ New Features
+
+* publish v1.1.0 with Hide Grok buttons patch ([c3f1fe8](https://github.com/Himare4092/piko-newx-handy/commit/c3f1fe8dcfe1053a6156caaaab23331ab8e3fd75))
+* release Hide Grok buttons patch (v1.1.0) ([822c74d](https://github.com/Himare4092/piko-newx-handy/commit/822c74d17c85585c68a5af8cdea7ab83ea9c8595))
+
 ## 1.0.0 (2026-12-10)
 
 ### ✨ New Features
