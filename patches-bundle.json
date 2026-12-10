@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-10T12:42:04",
-  "description": "## [1.1.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.0.0...v1.1.0) (2026-12-10)\n\n### ✨ New Features\n\n* publish v1.1.0 with Hide Grok buttons patch ([c3f1fe8](https://github.com/Himare4092/piko-newx-handy/commit/c3f1fe8dcfe1053a6156caaaab23331ab8e3fd75))\n* release Hide Grok buttons patch (v1.1.0) ([822c74d](https://github.com/Himare4092/piko-newx-handy/commit/822c74d17c85585c68a5af8cdea7ab83ea9c8595))",
-  "download_url": "https://github.com/Himare4092/piko-newx-handy/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-10T13:26:10",
+  "description": "## [1.2.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.1.0...v1.2.0) (2026-12-10)\n\n### ✨ New Features\n\n* add Hide Boost button patch ([f2c3018](https://github.com/Himare4092/piko-newx-handy/commit/f2c30189bef18010fb6d9ba343bec04ec2752089))",
+  "download_url": "https://github.com/Himare4092/piko-newx-handy/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
