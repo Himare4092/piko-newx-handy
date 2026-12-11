@@ -54,8 +54,8 @@ java -jar morphe-cli.jar patch \
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Hide Boost button](#hide-boost-button) | Hides the Boost button shown next to your name on your own post detail screen. |  |
-| [Hide Grok buttons](#hide-grok-buttons) | Hides Grok buttons on timeline posts, post details, profile headers, and Try Grok CTA buttons under posts. |  |
+| [Hide Boost button](#hide-boost-button) | Hides the Boost button. |  |
+| [Hide Grok buttons](#hide-grok-buttons) | Hides Grok buttons. |  |
 | [Japanese translation for Piko NewX](#japanese-translation-for-piko-newx) | Translates Piko NewX Settings (including Translator settings) into Japanese. Apply alongside Piko's NewX patches. |  |
 
 </details>
