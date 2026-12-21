@@ -172,12 +172,17 @@ internal fun methodContainsString(method: Method, target: String): Boolean {
     return false
 }
 
-internal fun constZeroInstruction(register: Int): BuilderInstruction =
-    if (register <= 0xF) {
-        BuilderInstruction11n(Opcode.CONST_4, register, 0)
+internal fun constBooleanInstruction(register: Int, value: Boolean): BuilderInstruction {
+    val literal = if (value) 1 else 0
+    return if (register <= 0xF) {
+        BuilderInstruction11n(Opcode.CONST_4, register, literal)
     } else {
-        BuilderInstruction21s(Opcode.CONST_16, register, 0)
+        BuilderInstruction21s(Opcode.CONST_16, register, literal)
     }
+}
+
+internal fun constZeroInstruction(register: Int): BuilderInstruction =
+    constBooleanInstruction(register, false)
 
 internal fun patchMethodToReturnFalse(method: MutableMethod) {
     method.addInstructions(
@@ -190,10 +195,14 @@ internal fun patchMethodToReturnFalse(method: MutableMethod) {
 }
 
 /**
- * Finds the `FeatureSwitchesRepository;->getBoolean(flagName, ...)` call following `const-string flagName`
- * and overrides the subsequent `move-result vX` register to `0` (false).
+ * Finds the `FeatureSwitchesRepository;->getBoolean/peekBoolean(flagName, ...)` call following
+ * `const-string flagName` and overrides the subsequent `move-result vX` register to [value].
  */
-internal fun patchFeatureFlagReadToFalse(method: MutableMethod, flagName: String): Boolean {
+internal fun patchFeatureFlagReadToBoolean(
+    method: MutableMethod,
+    flagName: String,
+    value: Boolean,
+): Boolean {
     val instructions = method.implementation?.instructions ?: return false
     var patched = false
     // Patch from highest index to lowest so earlier indices stay valid.
@@ -205,13 +214,20 @@ internal fun patchFeatureFlagReadToFalse(method: MutableMethod, flagName: String
         val strRef = (insn as? ReferenceInstruction)?.reference as? StringReference ?: continue
         if (strRef.string != flagName) continue
 
-        // Search a short window after const-string for the getBoolean call followed by move-result.
+        // Search a short window after const-string for the boolean flag read followed by move-result.
         val windowEnd = minOf(instructions.size - 1, i + 8)
         for (j in (i + 1)..windowEnd) {
             val call = instructions[j]
-            if (call.opcode != Opcode.INVOKE_INTERFACE && call.opcode != Opcode.INVOKE_VIRTUAL) continue
+            if (
+                call.opcode != Opcode.INVOKE_INTERFACE &&
+                call.opcode != Opcode.INVOKE_VIRTUAL &&
+                call.opcode != Opcode.INVOKE_INTERFACE_RANGE &&
+                call.opcode != Opcode.INVOKE_VIRTUAL_RANGE
+            ) {
+                continue
+            }
             val mRef = (call as? ReferenceInstruction)?.reference as? MethodReference ?: continue
-            if (mRef.name != "getBoolean" || mRef.returnType != "Z") continue
+            if ((mRef.name != "getBoolean" && mRef.name != "peekBoolean") || mRef.returnType != "Z") continue
 
             val moveResult = instructions.getOrNull(j + 1) ?: continue
             if (moveResult.opcode != Opcode.MOVE_RESULT) continue
@@ -222,11 +238,14 @@ internal fun patchFeatureFlagReadToFalse(method: MutableMethod, flagName: String
     }
 
     for ((insertIndex, reg) in insertPoints.sortedByDescending { it.first }) {
-        method.addInstruction(insertIndex, constZeroInstruction(reg))
+        method.addInstruction(insertIndex, constBooleanInstruction(reg, value))
         patched = true
     }
     return patched
 }
+
+internal fun patchFeatureFlagReadToFalse(method: MutableMethod, flagName: String): Boolean =
+    patchFeatureFlagReadToBoolean(method, flagName, false)
 
 /**
  * Inspects `toString()` for a data-class field marker (e.g. `"ProfileCoverTrailingActions(grok="`)
