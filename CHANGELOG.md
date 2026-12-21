@@ -1,3 +1,9 @@
+## [1.3.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.3.0...v1.3.1) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* make persistent bottom nav flag optional for NewX 12.53.0+ ([806ce45](https://github.com/Himare4092/piko-newx-handy/commit/806ce45353b1928810fd54cb609e6a0d86e029a8))
+
 ## [1.3.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.2.0...v1.3.0) (2026-12-21)
 
 ### ✨ New Features
