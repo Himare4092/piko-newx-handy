@@ -187,7 +187,8 @@ class LiquidGlassNavBarPatchTest {
         }
 
         assertEquals(1, glassNavMatches, "Expected 1 $GLASS_BOTTOM_NAV_FLAG target in local NewX APKM")
-        assertEquals(1, persistentNavMatches, "Expected 1 $PERSISTENT_BOTTOM_NAV_FLAG target in local NewX APKM")
+        // Optional on NewX 12.53.0+ (removed by X), present on 12.48.x.
+        assertTrue(persistentNavMatches <= 1, "Unexpected multiple $PERSISTENT_BOTTOM_NAV_FLAG targets")
         assertEquals(1, persistentDmNavMatches, "Expected 1 $PERSISTENT_BOTTOM_NAV_DM_FLAG target in local NewX APKM")
         assertEquals(1, hazeBlurMatches, "Expected 1 $HAZE_BLUR_INFRA_FLAG target in local NewX APKM")
 

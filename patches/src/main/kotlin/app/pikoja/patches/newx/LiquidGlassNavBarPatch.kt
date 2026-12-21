@@ -67,11 +67,6 @@ val liquidGlassNavBarPatch = patch(
                 "Could not find Liquid Glass bottom navigation bar flag ($GLASS_BOTTOM_NAV_FLAG).",
             )
         }
-        if (persistentBottomNavTargets.isEmpty()) {
-            throw PatchException(
-                "Could not find persistent bottom navigation bar flag ($PERSISTENT_BOTTOM_NAV_FLAG).",
-            )
-        }
 
         var glassNavPatched = 0
         for ((classDef, key) in glassBottomNavTargets) {
@@ -82,13 +77,13 @@ val liquidGlassNavBarPatch = patch(
             glassNavPatched++
         }
 
+        // Optional: removed in NewX 12.53.0+, still present in earlier builds (e.g. 12.48.x).
         var persistentNavPatched = 0
         for ((classDef, key) in persistentBottomNavTargets) {
             val method = mutableClassDefBy(classDef).methods.first { methodKey(it) == key }
-            if (!patchFeatureFlagReadToBoolean(method, PERSISTENT_BOTTOM_NAV_FLAG, false)) {
-                throw PatchException("Could not patch $PERSISTENT_BOTTOM_NAV_FLAG read in ${classDef.type}->$key")
+            if (patchFeatureFlagReadToBoolean(method, PERSISTENT_BOTTOM_NAV_FLAG, false)) {
+                persistentNavPatched++
             }
-            persistentNavPatched++
         }
 
         var persistentDmNavPatched = 0
