@@ -2,7 +2,7 @@
 
 ### ✨ New Features
 
-* add Enable Liquid Glass navigation bar patch ([0cde087](https://github.com/Himare4092/piko-newx-handy/commit/0cde087f8832e91e49beefe5858b07a64d1bb0ba))
+* add `Enable Liquid Glass navigation bar` patch ([0cde087](https://github.com/Himare4092/piko-newx-handy/commit/0cde087f8832e91e49beefe5858b07a64d1bb0ba))
 
 ## [1.2.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.1.0...v1.2.0) (2026-12-10)
 
