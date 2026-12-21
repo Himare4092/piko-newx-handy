@@ -5,6 +5,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
@@ -12,10 +13,15 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11n
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21ih
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21lh
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction31i
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction51l
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
@@ -116,7 +122,76 @@ class LiquidGlassNavBarPatchTest {
     }
 
     @Test
-    fun `Liquid Glass navigation bar targets match, patch, and serialize cleanly on local NewX APKM when present`() {
+    fun `glass palette slots patch dock and normal transparencies independently without cross-interference`() {
+        resetGlassAlphaSlotCache()
+        val colorCopyRef = ImmutableMethodReference(
+            "Landroidx/compose/ui/graphics/z;",
+            "c",
+            listOf("F", "J"),
+            "J",
+        )
+        val clinit = ImmutableMethod(
+            "Lcom/x/ui/common/glass/a;",
+            "<clinit>",
+            emptyList(),
+            "V",
+            AccessFlags.STATIC.value or AccessFlags.CONSTRUCTOR.value,
+            null,
+            null,
+            ImmutableMethodImplementation(
+                6,
+                listOf(
+                    ImmutableInstruction21ih(Opcode.CONST_HIGH16, 0, java.lang.Float.floatToRawIntBits(0.50f)),
+                    ImmutableInstruction21ih(Opcode.CONST_HIGH16, 1, java.lang.Float.floatToRawIntBits(0.75f)),
+                    ImmutableInstruction31i(Opcode.CONST, 2, java.lang.Float.floatToRawIntBits(0.40f)),
+                    ImmutableInstruction21lh(Opcode.CONST_WIDE_HIGH16, 3, -0x100000000000000L),
+                    ImmutableInstruction35c(Opcode.INVOKE_STATIC, 3, 0, 3, 4, 0, 0, colorCopyRef),
+                    ImmutableInstruction51l(Opcode.CONST_WIDE, 3, -0x100000000L),
+                    ImmutableInstruction35c(Opcode.INVOKE_STATIC, 3, 2, 3, 4, 0, 0, colorCopyRef),
+                    ImmutableInstruction10x(Opcode.RETURN_VOID),
+                ),
+                null,
+                null,
+            ),
+        )
+        val classDef = ImmutableClassDef(
+            "Lcom/x/ui/common/glass/a;",
+            AccessFlags.PUBLIC.value,
+            "Ljava/lang/Object;",
+            emptyList(),
+            null,
+            null,
+            null,
+            listOf(clinit),
+        )
+
+        assertTrue(isGlassPaletteClass(classDef))
+        val slots = resolveGlassAlphaSlots(classDef)
+        assertEquals(listOf(1), slots.dockIndices)
+        assertEquals(listOf(0), slots.normalDarkIndices)
+        assertEquals(listOf(2), slots.normalLightIndices)
+
+        val mutClass = MutableClass(classDef)
+        val mutClinit = mutClass.methods.first()
+
+        // Simulate CustomizeLiquidGlassTransparencyPatch setting Dark to 25% transparent (0.75f alpha)
+        // and Light to 80% transparent (0.20f alpha) BEFORE nav bar patch runs.
+        assertEquals(1, replaceFloatConstantsAt(mutClinit, slots.normalDarkIndices, transparencyToAlpha(25)))
+        assertEquals(1, replaceFloatConstantsAt(mutClinit, slots.normalLightIndices, transparencyToAlpha(80)))
+
+        // Now simulate LiquidGlassNavBarPatch setting Dock to 70% transparent (0.30f alpha).
+        assertTrue(isGlassPaletteClass(mutClass))
+        assertEquals(1, replaceFloatConstantsAt(mutClinit, resolveGlassAlphaSlots(mutClass).dockIndices, transparencyToAlpha(70)))
+
+        val insns = mutClinit.implementation!!.instructions
+        assertEquals(java.lang.Float.floatToRawIntBits(0.75f), (insns[0] as NarrowLiteralInstruction).narrowLiteral)
+        assertEquals(java.lang.Float.floatToRawIntBits(0.30f), (insns[1] as NarrowLiteralInstruction).narrowLiteral)
+        assertEquals(java.lang.Float.floatToRawIntBits(0.20f), (insns[2] as NarrowLiteralInstruction).narrowLiteral)
+    }
+
+    @Test
+    fun `Liquid Glass navigation bar and transparency targets match, patch, and serialize cleanly on local NewX APKM when present`() {
+        resetGlassAlphaSlotCache()
         val apkmDir = File("../../apkm")
         val apkmFile = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }?.firstOrNull()
             ?: return // Skip when no local APKM is available (e.g. CI).
@@ -129,6 +204,10 @@ class LiquidGlassNavBarPatchTest {
         var persistentNavMatches = 0
         var persistentDmNavMatches = 0
         var hazeBlurMatches = 0
+        var paletteMatches = 0
+        var dockPatched = 0
+        var darkPatched = 0
+        var lightPatched = 0
         val patchedClasses = mutableListOf<MutableClass>()
 
         ZipInputStream(ByteArrayInputStream(baseApkBytes)).use { apk ->
@@ -181,6 +260,17 @@ class LiquidGlassNavBarPatchTest {
                                 }
                             }
                         }
+
+                        isGlassPaletteClass(cd) -> {
+                            val slots = resolveGlassAlphaSlots(cd)
+                            val mc = MutableClass(cd)
+                            val clinit = mc.methods.first { it.name == "<clinit>" }
+                            dockPatched += replaceFloatConstantsAt(clinit, slots.dockIndices, transparencyToAlpha(70))
+                            darkPatched += replaceFloatConstantsAt(clinit, slots.normalDarkIndices, transparencyToAlpha(65))
+                            lightPatched += replaceFloatConstantsAt(clinit, slots.normalLightIndices, transparencyToAlpha(75))
+                            patchedClasses.add(mc)
+                            paletteMatches++
+                        }
                     }
                 }
             }
@@ -191,8 +281,12 @@ class LiquidGlassNavBarPatchTest {
         assertTrue(persistentNavMatches <= 1, "Unexpected multiple $PERSISTENT_BOTTOM_NAV_FLAG targets")
         assertEquals(1, persistentDmNavMatches, "Expected 1 $PERSISTENT_BOTTOM_NAV_DM_FLAG target in local NewX APKM")
         assertEquals(1, hazeBlurMatches, "Expected 1 $HAZE_BLUR_INFRA_FLAG target in local NewX APKM")
+        assertTrue(paletteMatches >= 1, "Expected >= 1 Liquid Glass palette class in local NewX APKM")
+        assertEquals(paletteMatches, dockPatched, "Expected 1 Dock alpha constant per glass palette class")
+        assertEquals(paletteMatches, darkPatched, "Expected 1 Normal Dark alpha constant per glass palette class")
+        assertEquals(paletteMatches, lightPatched, "Expected 1 Normal Light alpha constant per glass palette class")
 
-        // Serialize patched classes (including packed-switch in va->invoke) through DexPool to verify valid DEX output.
+        // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.
         val pool = DexPool(Opcodes.getDefault())
         for (mc in patchedClasses) {
             pool.internClass(mc)
