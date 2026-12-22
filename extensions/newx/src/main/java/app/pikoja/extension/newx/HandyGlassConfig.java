@@ -124,13 +124,17 @@ public final class HandyGlassConfig {
     }
 
     public static float getRefractionFoldStrength() {
-        return clamp(getRefractionStrength(), 0.0f, 1.0f);
+        return clamp(getRefractionStrength() * 0.85f, 0.0f, 0.85f);
     }
 
+    /**
+     * Kept strictly below 0.375f (= 0.75 * 0.5) so AGSL's `opticalFieldWeight()` stays 0.0 and
+     * never morphs the rounded-rect capsule rim/specular silhouette into a pinched ellipse.
+     */
     public static float getRefractionHeightFraction() {
         float s = getRefractionStrength();
         if (s <= 0.01f) return 0.0f;
-        return clamp(0.25f + 0.65f * s, 0.0f, 0.92f);
+        return clamp(0.20f + 0.17f * s, 0.0f, 0.37f);
     }
 
     public static float getRefractionDisplacementDp() {
