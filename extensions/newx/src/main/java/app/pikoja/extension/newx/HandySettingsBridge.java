@@ -35,6 +35,8 @@ import kotlin.jvm.functions.Function0;
 @SuppressWarnings("unused")
 public final class HandySettingsBridge {
     private static volatile WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
+    private static volatile Context appContext = null;
+    private static volatile int cachedHandyIconResId = -1;
     private static volatile boolean lifecycleRegistered = false;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
@@ -50,6 +52,7 @@ public final class HandySettingsBridge {
 
     public static void onMainActivityCreated(Activity activity) {
         if (activity == null) return;
+        appContext = activity.getApplicationContext();
         HandyGlassConfig.init(activity);
         currentActivityRef = new WeakReference<>(activity);
         if (!lifecycleRegistered) {
@@ -91,6 +94,20 @@ public final class HandySettingsBridge {
 
     public static String drawerTitle() {
         return isJapanese() ? "Handy設定" : "Handy Settings";
+    }
+
+    public static int handyIconResId(int fallbackResId) {
+        int cached = cachedHandyIconResId;
+        if (cached > 0) return cached;
+        Context ctx = appContext;
+        if (ctx != null) {
+            int id = ctx.getResources().getIdentifier("ic_handy_settings", "drawable", ctx.getPackageName());
+            if (id != 0) {
+                cachedHandyIconResId = id;
+                return id;
+            }
+        }
+        return fallbackResId;
     }
 
     public static Function0<Object> drawerClickAction() {
