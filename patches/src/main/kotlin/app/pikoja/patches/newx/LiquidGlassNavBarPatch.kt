@@ -874,15 +874,19 @@ internal fun patchEnhancedResolvedGlassStyle(
 }
 
 /**
- * Hooks `ResolvedGlassOptics.<init>`'s 8th float field (`edgeRefractionWidthPx`) through
- * `HandyGlassConfig.resolveEdgeRefractionWidthPx(F)F`, allowing strong refraction settings to
- * unlock the AGSL shader's uncapped full-capsule circular dome lens path (`edgeRefractionWidth = -1`).
+ * Hooks `ResolvedGlassOptics.<init>`:
+ * - Forces field #6 (`refractionDetailIntensity`) to `0.0f` so high displacement never triggers the
+ *   AGSL `sourceDistToEdge` cutout ring (`opticalColor *= 1.0 - detailAlpha`) that draws a black
+ *   pinched outline inside the capsule when `displacement > ~40dp`.
+ * - Routes field #7 (`edgeRefractionWidthPx`) through `HandyGlassConfig.resolveEdgeRefractionWidthPx(F)F`
+ *   to unlock full-capsule dome refraction when refraction strength > 30%.
  */
 internal fun patchResolvedOpticsEdgeWidthMode(
     mutableOpticsClass: app.morphe.patcher.util.proxy.mutableTypes.MutableClass,
 ): Int {
     val floatFields = findOrderedConstructorFloatFields(mutableOpticsClass)
     if (floatFields.size != RESOLVED_OPTICS_FLOAT_FIELD_COUNT) return 0
+    val detailIntensityField = floatFields[6]
     val edgeWidthField = floatFields[7]
     val resolverRef = com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
         HANDY_GLASS_CONFIG_TYPE,
@@ -895,24 +899,25 @@ internal fun patchResolvedOpticsEdgeWidthMode(
     for (method in mutableOpticsClass.methods) {
         if (method.name != "<init>") continue
         val instructions = method.implementation?.instructions ?: continue
-        val inserts = mutableListOf<Pair<Int, Int>>()
+        val edits = mutableListOf<Pair<Int, List<com.android.tools.smali.dexlib2.builder.BuilderInstruction>>>()
         for (i in instructions.indices) {
             val insn = instructions[i]
             if (insn.opcode != Opcode.IPUT) continue
             val fRef = (insn as? ReferenceInstruction)?.reference as? FieldReference ?: continue
-            if (fRef.definingClass == mutableOpticsClass.type && fRef.name == edgeWidthField && fRef.type == "F") {
-                val regA = (insn as TwoRegisterInstruction).registerA
-                inserts.add(i to regA)
+            if (fRef.definingClass != mutableOpticsClass.type || fRef.type != "F") continue
+            val regA = (insn as TwoRegisterInstruction).registerA
+            when (fRef.name) {
+                detailIntensityField -> edits.add(i to listOf(constZeroInstruction(regA)))
+                edgeWidthField -> edits.add(
+                    i to listOf(
+                        BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, regA, 0, 0, 0, 0, resolverRef),
+                        BuilderInstruction11x(Opcode.MOVE_RESULT, regA),
+                    ),
+                )
             }
         }
-        for ((idx, reg) in inserts.sortedByDescending { it.first }) {
-            method.addInstructions(
-                idx,
-                listOf(
-                    BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, reg, 0, 0, 0, 0, resolverRef),
-                    BuilderInstruction11x(Opcode.MOVE_RESULT, reg),
-                ),
-            )
+        for ((idx, added) in edits.sortedByDescending { it.first }) {
+            method.addInstructions(idx, added)
             patched++
         }
     }

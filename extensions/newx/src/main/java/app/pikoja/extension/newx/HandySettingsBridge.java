@@ -286,11 +286,11 @@ public final class HandySettingsBridge {
                 p -> refraction[0] = p / 100f
         );
 
-        // 6. Refraction displacement (0dp .. 200dp)
+        // 6. Refraction displacement (0dp .. 100dp, mapped safely up to 56dp Clear optical cap)
         SliderHandle sDisplacement = addSlider(
                 activity, container, dark,
                 ja ? "歪み度（曲がり幅）" : "Refraction displacement",
-                200, Math.round(displacement[0]),
+                100, Math.round(displacement[0]),
                 p -> p + " dp",
                 p -> displacement[0] = (float) p
         );

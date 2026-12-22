@@ -60,7 +60,7 @@ public final class HandyGlassConfig {
     }
 
     public static float defaultRefractionDisplacementDp() {
-        return defaultEnhancedRefraction() ? 90.0f : 0.0f;
+        return defaultEnhancedRefraction() ? 56.0f : 0.0f;
     }
 
     public static float defaultSpecularIntensity() {
@@ -124,42 +124,43 @@ public final class HandyGlassConfig {
     }
 
     public static float getRefractionFoldStrength() {
-        return clamp(getRefractionStrength() * 0.85f, 0.0f, 0.85f);
+        return clamp(getRefractionStrength() * 0.76f, 0.0f, 0.85f);
     }
 
     /**
      * Kept strictly below 0.375f (= 0.75 * 0.5) so AGSL's `opticalFieldWeight()` stays 0.0 and
-     * never morphs the rounded-rect capsule rim/specular silhouette into a pinched ellipse.
+     * never morphs the rounded-rect capsule rim/specular silhouette.
      */
     public static float getRefractionHeightFraction() {
         float s = getRefractionStrength();
         if (s <= 0.01f) return 0.0f;
-        return clamp(0.20f + 0.17f * s, 0.0f, 0.37f);
+        return clamp(0.18f + 0.17f * s, 0.0f, 0.35f);
     }
 
     public static float getRefractionDisplacementDp() {
         SharedPreferences p = prefs;
         float value = p != null ? p.getFloat(KEY_REFRACTION_DISPLACEMENT_DP, defaultRefractionDisplacementDp()) : defaultRefractionDisplacementDp();
-        return clamp(value, 0.0f, 200.0f);
+        return clamp(value, 0.0f, 100.0f);
     }
 
     /**
-     * Scaled displacement fed into GlassOptics.Clear so 100% refraction + high displacement
-     * produces deep cylindrical lens bending across the full capsule.
+     * Scaled displacement fed into GlassOptics.Clear, capped at 56dp so the refraction never
+     * pulls past the capsule's render bounds (which caused the black border and pinched shape).
      */
     public static float getEffectiveRefractionDisplacementDp() {
         float base = getRefractionDisplacementDp();
         float s = getRefractionStrength();
         if (s <= 0.01f || base <= 0.01f) return 0.0f;
-        return clamp(base * (0.60f + 0.80f * s), 0.0f, 280.0f);
+        return clamp(base * (0.55f + 0.45f * s), 0.0f, 56.0f);
     }
 
     /**
-     * Switches the AGSL shader from the thin empirical Clear border decay (capped at minSide*0.5)
-     * to the uncapped full-capsule circular dome lens (-1.0f) when refraction > 30%.
+     * Preserves Chris Banes' empirical Clear edge refraction curve (`edgeRefractionWidth >= 0`),
+     * which clamps displacement at `minSide * 0.5` so the capsule outline never warps or develops
+     * a dark cutout border at high settings.
      */
     public static float resolveEdgeRefractionWidthPx(float originalPx) {
-        return getRefractionStrength() > 0.30f ? -1.0f : originalPx;
+        return originalPx;
     }
 
     public static float getSpecularIntensity() {
@@ -233,7 +234,7 @@ public final class HandyGlassConfig {
                 .putInt(KEY_DARK_TRANSPARENCY, clampInt(darkTransparency, 0, 100))
                 .putInt(KEY_LIGHT_TRANSPARENCY, clampInt(lightTransparency, 0, 100))
                 .putFloat(KEY_REFRACTION_STRENGTH, clamp(refractionStrength, 0.0f, 1.0f))
-                .putFloat(KEY_REFRACTION_DISPLACEMENT_DP, clamp(refractionDisplacementDp, 0.0f, 200.0f))
+                .putFloat(KEY_REFRACTION_DISPLACEMENT_DP, clamp(refractionDisplacementDp, 0.0f, 100.0f))
                 .putFloat(KEY_SPECULAR_INTENSITY, clamp(specularIntensity, 0.0f, 1.0f))
                 .putFloat(KEY_AMBIENT_RESPONSE, clamp(ambientResponse, 0.0f, 1.0f))
                 .putFloat(KEY_CHROMA_STRENGTH, clamp(chromaStrength, 0.0f, 1.0f))

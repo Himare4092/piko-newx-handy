@@ -427,7 +427,7 @@ class LiquidGlassNavBarPatchTest {
         assertTrue(leanFlagsPatched >= 8, "Expected >= 8 lean glass downgrade flag reads patched, got $leanFlagsPatched")
         assertEquals(5, clearOpticsBoosted, "Expected 5 Clear GlassOptics <clinit> float constants wired to HandyGlassConfig")
         assertEquals(4, opticsRedirected, "Expected 4 Haze Glass standalone/group resolvers redirected to GlassOptics.Clear")
-        assertEquals(1, resolvedOpticsEdgeHooked, "Expected ResolvedGlassOptics edgeRefractionWidthPx hooked")
+        assertEquals(2, resolvedOpticsEdgeHooked, "Expected ResolvedGlassOptics detailIntensity=0 and edgeRefractionWidthPx hooked")
         assertEquals(9, styleFieldsPatched, "Expected 9 ResolvedGlassStyle optical/specular/rainbow fields wired to HandyGlassConfig")
 
         val resolvedFabRef = assertNotNull(fabRendererRef, "Expected FAB renderer reference")
