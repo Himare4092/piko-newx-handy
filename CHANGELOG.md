@@ -2,6 +2,12 @@
 
 ### 🐛 Bug Fixes
 
+* re-trigger release as v1.5.1 with capsule warp fix and H gear icon ([9531a46](https://github.com/Himare4092/piko-newx-handy/commit/9531a461be526f9c7c03c37381977127905da4a9))
+
+## [1.5.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.5.0...v1.5.1) (2026-12-22)
+
+### 🐛 Bug Fixes
+
 * prevent navigation bar capsule outline from warping at high refraction ([16b0c79](https://github.com/Himare4092/piko-newx-handy/commit/16b0c79655f404fbd13f80af32abed2c0b9ebe87))
 * replace Grok icon with custom H gear icon for Handy Settings ([cba59d2](https://github.com/Himare4092/piko-newx-handy/commit/cba59d271ca19da07fbe2a33afc9b28a7a6fef9c))
 

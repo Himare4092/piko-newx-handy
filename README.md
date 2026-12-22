@@ -45,7 +45,7 @@ java -jar morphe-cli.jar patch \
 ## 収録パッチ一覧
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.5.0](https://github.com/Himare4092/piko-newx-handy/releases/tag/v1.5.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;6 patches total
+> **[v1.5.1](https://github.com/Himare4092/piko-newx-handy/releases/tag/v1.5.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;6 patches total
 <details open>
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;6 patches</summary>
 <br>
