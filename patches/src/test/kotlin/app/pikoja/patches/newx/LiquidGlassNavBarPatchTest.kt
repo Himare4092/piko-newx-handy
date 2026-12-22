@@ -32,6 +32,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class LiquidGlassNavBarPatchTest {
@@ -208,7 +209,29 @@ class LiquidGlassNavBarPatchTest {
         var dockPatched = 0
         var darkPatched = 0
         var lightPatched = 0
-        val patchedClasses = mutableListOf<MutableClass>()
+        var expansionMatches = 0
+        var samsungMoveToTabMatches = 0
+        var bottomBarDockVariantPatched = 0
+        var mainActivityHooked = 0
+        var drawerRowInjected = 0
+        var dynamicPaletteAlphas = 0
+        var leanFlagsPatched = 0
+        var clearOpticsBoosted = 0
+        var opticsRedirected = 0
+        var resolvedOpticsEdgeHooked = 0
+        var styleFieldsPatched = 0
+        var settingsIconField: com.android.tools.smali.dexlib2.iface.reference.FieldReference? = null
+        var drawerTarget: Pair<com.android.tools.smali.dexlib2.iface.ClassDef, String>? = null
+        var glassOpticsCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
+        var resolvedOpticsCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
+        var resolvedStyleCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
+        val hazeGlassClasses = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()
+        var fabRendererRef: com.android.tools.smali.dexlib2.iface.reference.MethodReference? = null
+        var colorCopyRef: com.android.tools.smali.dexlib2.iface.reference.MethodReference? = null
+        val fabCandidates = mutableMapOf<String, com.android.tools.smali.dexlib2.iface.ClassDef>()
+        val patchedClasses = mutableMapOf<String, MutableClass>()
+        fun mutableOf(cd: com.android.tools.smali.dexlib2.iface.ClassDef): MutableClass =
+            patchedClasses.getOrPut(cd.type) { MutableClass(cd) }
 
         ZipInputStream(ByteArrayInputStream(baseApkBytes)).use { apk ->
             while (true) {
@@ -221,18 +244,44 @@ class LiquidGlassNavBarPatchTest {
                 for (cd in dex.classes) {
                     val type = cd.type
                     when {
-                        type.startsWith("Lcom/x/android/main/") || type.startsWith("Lcom/x/main/") -> {
-                            var mutClass: MutableClass? = null
+                        type == "Lcom/x/android/main/MainActivity;" -> {
+                            val mc = mutableOf(cd)
+                            val onCreate = mc.methods.first {
+                                it.name == "onCreate" && it.parameterTypes == listOf("Landroid/os/Bundle;")
+                            }
+                            assertTrue(patchMainActivityOnCreateHook(onCreate))
+                            mainActivityHooked++
                             for (m in cd.methods) {
-                                val hasGlass = methodContainsString(m, GLASS_BOTTOM_NAV_FLAG)
-                                val hasPersistent = methodContainsString(m, PERSISTENT_BOTTOM_NAV_FLAG)
-                                val hasPersistentDm = methodContainsString(m, PERSISTENT_BOTTOM_NAV_DM_FLAG)
-                                if (!hasGlass && !hasPersistent && !hasPersistentDm) continue
-
-                                val mc = mutClass ?: MutableClass(cd).also {
-                                    mutClass = it
-                                    patchedClasses.add(it)
+                                val matchedLean = MAIN_LEAN_GLASS_FLAGS.filter { methodReadsFeatureFlagBoolean(m, it) }
+                                if (matchedLean.isEmpty()) continue
+                                val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
+                                for (flag in matchedLean) {
+                                    assertTrue(patchFeatureFlagReadToBoolean(mutMethod, flag, false))
+                                    leanFlagsPatched++
                                 }
+                            }
+                        }
+
+                        type.startsWith("Lcom/x/main/drawer/") -> {
+                            for (m in cd.methods) {
+                                if (drawerTarget == null && methodContainsString(m, "drawer_header_divider")) {
+                                    drawerTarget = cd to methodKey(m)
+                                }
+                                if (settingsIconField == null) {
+                                    settingsIconField = findSettingsGearIconField(m)
+                                }
+                            }
+                        }
+
+                        type.startsWith("Lcom/x/android/main/") || type.startsWith("Lcom/x/main/") -> {
+                            for (m in cd.methods) {
+                                val hasGlass = methodReadsFeatureFlagBoolean(m, GLASS_BOTTOM_NAV_FLAG)
+                                val hasPersistent = methodReadsFeatureFlagBoolean(m, PERSISTENT_BOTTOM_NAV_FLAG)
+                                val hasPersistentDm = methodReadsFeatureFlagBoolean(m, PERSISTENT_BOTTOM_NAV_DM_FLAG)
+                                val matchedLean = MAIN_LEAN_GLASS_FLAGS.filter { methodReadsFeatureFlagBoolean(m, it) }
+                                if (!hasGlass && !hasPersistent && !hasPersistentDm && matchedLean.isEmpty()) continue
+
+                                val mc = mutableOf(cd)
                                 val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
                                 if (hasGlass) {
                                     assertTrue(patchFeatureFlagReadToBoolean(mutMethod, GLASS_BOTTOM_NAV_FLAG, true))
@@ -246,36 +295,123 @@ class LiquidGlassNavBarPatchTest {
                                     assertTrue(patchFeatureFlagReadToBoolean(mutMethod, PERSISTENT_BOTTOM_NAV_DM_FLAG, false))
                                     persistentDmNavMatches++
                                 }
+                                for (flag in matchedLean) {
+                                    assertTrue(patchFeatureFlagReadToBoolean(mutMethod, flag, false))
+                                    leanFlagsPatched++
+                                }
                             }
                         }
 
                         type.startsWith("Lcom/x/android/haze/") || type.startsWith("Lcom/x/haze/") -> {
                             for (m in cd.methods) {
-                                if (methodContainsString(m, HAZE_BLUR_INFRA_FLAG)) {
-                                    val mc = MutableClass(cd)
-                                    val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
+                                val hasBlur = methodReadsFeatureFlagBoolean(m, HAZE_BLUR_INFRA_FLAG)
+                                val matchedLean = HAZE_LEAN_GLASS_FLAGS.filter { methodReadsFeatureFlagBoolean(m, it) }
+                                if (!hasBlur && matchedLean.isEmpty()) continue
+
+                                val mc = mutableOf(cd)
+                                val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
+                                if (hasBlur) {
                                     assertTrue(patchFeatureFlagReadToBoolean(mutMethod, HAZE_BLUR_INFRA_FLAG, true))
-                                    patchedClasses.add(mc)
                                     hazeBlurMatches++
+                                }
+                                for (flag in matchedLean) {
+                                    assertTrue(patchFeatureFlagReadToBoolean(mutMethod, flag, false))
+                                    leanFlagsPatched++
                                 }
                             }
                         }
 
                         isGlassPaletteClass(cd) -> {
                             val slots = resolveGlassAlphaSlots(cd)
-                            val mc = MutableClass(cd)
+                            val mc = mutableOf(cd)
                             val clinit = mc.methods.first { it.name == "<clinit>" }
-                            dockPatched += replaceFloatConstantsAt(clinit, slots.dockIndices, transparencyToAlpha(70))
-                            darkPatched += replaceFloatConstantsAt(clinit, slots.normalDarkIndices, transparencyToAlpha(65))
-                            lightPatched += replaceFloatConstantsAt(clinit, slots.normalLightIndices, transparencyToAlpha(75))
-                            patchedClasses.add(mc)
+                            dynamicPaletteAlphas += replaceGlassPaletteAlphasWithRuntimeCalls(clinit, slots)
+                            dockPatched += slots.dockIndices.size
+                            darkPatched += slots.normalDarkIndices.size
+                            lightPatched += slots.normalLightIndices.size
+                            if (colorCopyRef == null) colorCopyRef = findComposeColorCopyRef(cd)
                             paletteMatches++
+                        }
+
+                        type.startsWith(GLASS_UI_SCOPE) -> {
+                            findGlassBottomBarExpansionCheck(cd)?.let { key ->
+                                val mc = mutableOf(cd)
+                                val mutMethod = mc.methods.first { methodKey(it) == key }
+                                patchMethodToReturnTrue(mutMethod)
+                                val insns = mutMethod.implementation!!.instructions
+                                assertEquals(Opcode.CONST_4, insns[0].opcode)
+                                assertEquals(1L, (insns[0] as WideLiteralInstruction).wideLiteral)
+                                assertEquals(Opcode.RETURN, insns[1].opcode)
+                                expansionMatches++
+                            }
+                            for (m in cd.methods) {
+                                if (methodContainsSamsungLiftCheck(m)) {
+                                    val mc = mutableOf(cd)
+                                    val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
+                                    assertTrue(patchSamsungCheckToFalse(mutMethod))
+                                    samsungMoveToTabMatches++
+                                }
+                                if (methodContainsString(m, "GlassBottomBarPress")) {
+                                    val mc = mutableOf(cd)
+                                    val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
+                                    bottomBarDockVariantPatched += patchBottomBarVariantToDock(mutMethod)
+                                }
+                            }
+                        }
+
+                        type.startsWith("Ldev/chrisbanes/haze/glass/") -> {
+                            hazeGlassClasses.add(cd)
+                            if (classToStringContains(cd, GLASS_OPTICS_MARKER)) {
+                                glassOpticsCd = cd
+                            }
+                            if (classToStringContains(cd, RESOLVED_OPTICS_MARKER)) {
+                                resolvedOpticsCd = cd
+                            }
+                            if (classToStringContains(cd, RESOLVED_STYLE_MARKER)) {
+                                resolvedStyleCd = cd
+                            }
+                        }
+
+                        type.startsWith("Lcom/x/composer/fab/ui/") -> {
+                            if (fabRendererRef == null) fabRendererRef = findFabRendererCall(cd)
+                        }
+
+                        else -> {
+                            fabCandidates[type] = cd
                         }
                     }
                 }
             }
         }
 
+        val (drawerCd, drawerKey) = assertNotNull(drawerTarget, "Expected NewX drawer composable in local NewX APKM")
+        val drawerMethod = mutableOf(drawerCd).methods.first { methodKey(it) == drawerKey }
+        assertTrue(patchDrawerHandySettingsRow(drawerMethod, settingsIconField))
+        drawerRowInjected++
+
+        val opticsCd = assertNotNull(glassOpticsCd, "Expected GlassOptics class in local NewX APKM")
+        val clearFieldRef = assertNotNull(findClearGlassOpticsField(opticsCd), "Expected GlassOptics.Clear static field")
+        clearOpticsBoosted += boostClearGlassOpticsClinit(mutableOf(opticsCd))
+        for (hazeCd in hazeGlassClasses) {
+            if (hazeCd.type == opticsCd.type) continue
+            if (classReadsExternalOpticsField(hazeCd, clearFieldRef.type)) {
+                opticsRedirected += redirectGlassOpticsReadsToClear(mutableOf(hazeCd), clearFieldRef)
+            }
+        }
+
+        val resOpticsCd = assertNotNull(resolvedOpticsCd, "Expected ResolvedGlassOptics class in local NewX APKM")
+        resolvedOpticsEdgeHooked += patchResolvedOpticsEdgeWidthMode(mutableOf(resOpticsCd))
+
+        val styleCd = assertNotNull(resolvedStyleCd, "Expected ResolvedGlassStyle class in local NewX APKM")
+        val orderedFloatFields = findOrderedConstructorFloatFields(styleCd)
+        assertEquals(RESOLVED_STYLE_FLOAT_FIELD_COUNT, orderedFloatFields.size)
+        assertEquals(RESOLVED_STYLE_FLOAT_FIELD_COUNT, orderedFloatFields.distinct().size)
+        styleFieldsPatched += patchEnhancedResolvedGlassStyle(mutableOf(styleCd))
+
+        assertEquals(1, mainActivityHooked, "Expected MainActivity.onCreate hooked for Handy Settings")
+        assertEquals(1, drawerRowInjected, "Expected Handy Settings row injected into NewX drawer")
+        assertNotNull(settingsIconField, "Expected Settings gear icon field from NewX drawer")
+        assertEquals(paletteMatches * 3, dynamicPaletteAlphas, "Expected 3 dynamic palette alphas per glass palette class")
         assertEquals(1, glassNavMatches, "Expected 1 $GLASS_BOTTOM_NAV_FLAG target in local NewX APKM")
         // Optional on NewX 12.53.0+ (removed by X), present on 12.48.x.
         assertTrue(persistentNavMatches <= 1, "Unexpected multiple $PERSISTENT_BOTTOM_NAV_FLAG targets")
@@ -285,10 +421,29 @@ class LiquidGlassNavBarPatchTest {
         assertEquals(paletteMatches, dockPatched, "Expected 1 Dock alpha constant per glass palette class")
         assertEquals(paletteMatches, darkPatched, "Expected 1 Normal Dark alpha constant per glass palette class")
         assertEquals(paletteMatches, lightPatched, "Expected 1 Normal Light alpha constant per glass palette class")
+        assertEquals(1, bottomBarDockVariantPatched, "Expected GlassBottomBar Normal->Dock variant switch")
+        assertEquals(1, expansionMatches, "Expected 1 Liquid Glass bottom bar expansion state target in local NewX APKM")
+        assertEquals(1, samsungMoveToTabMatches, "Expected 1 Samsung LiftInPlace check in local NewX APKM")
+        assertTrue(leanFlagsPatched >= 8, "Expected >= 8 lean glass downgrade flag reads patched, got $leanFlagsPatched")
+        assertEquals(5, clearOpticsBoosted, "Expected 5 Clear GlassOptics <clinit> float constants wired to HandyGlassConfig")
+        assertEquals(4, opticsRedirected, "Expected 4 Haze Glass standalone/group resolvers redirected to GlassOptics.Clear")
+        assertEquals(1, resolvedOpticsEdgeHooked, "Expected ResolvedGlassOptics edgeRefractionWidthPx hooked")
+        assertEquals(9, styleFieldsPatched, "Expected 9 ResolvedGlassStyle optical/specular/rainbow fields wired to HandyGlassConfig")
+
+        val resolvedFabRef = assertNotNull(fabRendererRef, "Expected FAB renderer reference")
+        val resolvedColorCopyRef = assertNotNull(colorCopyRef, "Expected Color.copy reference")
+        val fabCd = assertNotNull(fabCandidates[resolvedFabRef.definingClass], "Expected FAB renderer class ${resolvedFabRef.definingClass}")
+        val mutFabClass = mutableOf(fabCd)
+        val mutFabMethod = mutFabClass.methods.first { m ->
+            m.name == resolvedFabRef.name &&
+                m.returnType == resolvedFabRef.returnType &&
+                m.parameterTypes == resolvedFabRef.parameterTypes
+        }
+        assertTrue(patchFabContainerAlpha(mutFabMethod, resolvedColorCopyRef, TRANSLUCENT_FAB_ALPHA))
 
         // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.
         val pool = DexPool(Opcodes.getDefault())
-        for (mc in patchedClasses) {
+        for (mc in patchedClasses.values) {
             pool.internClass(mc)
         }
         val store = MemoryDataStore()

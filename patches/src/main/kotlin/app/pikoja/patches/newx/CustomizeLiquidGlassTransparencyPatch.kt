@@ -1,21 +1,21 @@
 package app.pikoja.patches.newx
 
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.intOption
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.pikoja.patches.newx.Constants.COMPATIBILITY_NEW_X
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import java.util.logging.Logger
 
 @Suppress("unused")
 val customizeLiquidGlassTransparencyPatch = patch(
     name = "Customize Liquid Glass transparency",
-    description = "Customizes the transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes.",
+    description = "Customizes the default transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes (also adjustable live in Handy Settings).",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_NEW_X)
+    dependsOn(handySettingsPatch)
 
     val darkTransparency by intOption(
         key = "darkTransparency",
@@ -52,48 +52,18 @@ val customizeLiquidGlassTransparencyPatch = patch(
         val targetDark = darkTransparency ?: DEFAULT_DARK_GLASS_TRANSPARENCY
         val targetLight = lightTransparency ?: DEFAULT_LIGHT_GLASS_TRANSPARENCY
 
-        val glassPaletteTargets = mutableListOf<ClassDef>()
-        classDefForEach { classDef ->
-            if (isGlassPaletteClass(classDef)) {
-                resolveGlassAlphaSlots(classDef)
-                glassPaletteTargets.add(classDef)
-            }
+        val configCd = classDefByOrNull(HANDY_GLASS_CONFIG_TYPE)
+            ?: throw PatchException("Could not find $HANDY_GLASS_CONFIG_TYPE from handySettingsPatch.")
+        val mutConfig = mutableClassDefBy(configCd)
+        if (!patchHandyConfigIntDefault(mutConfig, "defaultDarkGlassTransparency", targetDark)) {
+            throw PatchException("Could not set Dark mode Liquid Glass default transparency.")
         }
-
-        if (glassPaletteTargets.isEmpty()) {
-            throw PatchException("Could not find Liquid Glass palette classes in $GLASS_UI_SCOPE.")
-        }
-
-        var darkPatched = 0
-        var lightPatched = 0
-
-        if (targetDark != DEFAULT_DARK_GLASS_TRANSPARENCY) {
-            val newDarkAlpha = transparencyToAlpha(targetDark)
-            for (classDef in glassPaletteTargets) {
-                val slots = resolveGlassAlphaSlots(classDef)
-                val clinit = mutableClassDefBy(classDef).methods.first { it.name == "<clinit>" }
-                darkPatched += replaceFloatConstantsAt(clinit, slots.normalDarkIndices, newDarkAlpha)
-            }
-            if (darkPatched == 0) {
-                throw PatchException("Could not patch Dark mode Liquid Glass transparency.")
-            }
-        }
-
-        if (targetLight != DEFAULT_LIGHT_GLASS_TRANSPARENCY) {
-            val newLightAlpha = transparencyToAlpha(targetLight)
-            for (classDef in glassPaletteTargets) {
-                val slots = resolveGlassAlphaSlots(classDef)
-                val clinit = mutableClassDefBy(classDef).methods.first { it.name == "<clinit>" }
-                lightPatched += replaceFloatConstantsAt(clinit, slots.normalLightIndices, newLightAlpha)
-            }
-            if (lightPatched == 0) {
-                throw PatchException("Could not patch Light mode Liquid Glass transparency.")
-            }
+        if (!patchHandyConfigIntDefault(mutConfig, "defaultLightGlassTransparency", targetLight)) {
+            throw PatchException("Could not set Light mode Liquid Glass default transparency.")
         }
 
         logger.info(
-            "Customize Liquid Glass transparency applied: dark=$targetDark% (patched=$darkPatched), " +
-                "light=$targetLight% (patched=$lightPatched).",
+            "Customize Liquid Glass transparency applied: darkDefault=$targetDark%, lightDefault=$targetLight%.",
         )
     }
 }
