@@ -1,23 +1,9 @@
-## [1.5.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.4.0...v1.5.0) (2026-12-22)
-
-### ✨ New Features
-
-* add Force bottom navigation bar on tablets patch ([72b9773](https://github.com/Himare4092/piko-newx-handy/commit/72b97731a93b94985138e3672489a15ff2605060))
-* add in-app Handy Settings menu for live Liquid Glass tuning ([3b731ca](https://github.com/Himare4092/piko-newx-handy/commit/3b731ca930c4614823a0d1b184711bdf6d64b3c2))
-* enhance Liquid Glass optical refraction, prismatic rim, and runtime config ([2fa040f](https://github.com/Himare4092/piko-newx-handy/commit/2fa040f130fa76320fcf8d3d288c3592a9cdd9b7))
+## [1.5.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.5.0...v1.5.1) (2026-12-22)
 
 ### 🐛 Bug Fixes
 
 * prevent navigation bar capsule outline from warping at high refraction ([16b0c79](https://github.com/Himare4092/piko-newx-handy/commit/16b0c79655f404fbd13f80af32abed2c0b9ebe87))
 * replace Grok icon with custom H gear icon for Handy Settings ([cba59d2](https://github.com/Himare4092/piko-newx-handy/commit/cba59d271ca19da07fbe2a33afc9b28a7a6fef9c))
-
-## [1.5.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.4.0...v1.5.0) (2026-12-22)
-
-### ✨ New Features
-
-* add Force bottom navigation bar on tablets patch ([72b9773](https://github.com/Himare4092/piko-newx-handy/commit/72b97731a93b94985138e3672489a15ff2605060))
-* add in-app Handy Settings menu for live Liquid Glass tuning ([3b731ca](https://github.com/Himare4092/piko-newx-handy/commit/3b731ca930c4614823a0d1b184711bdf6d64b3c2))
-* enhance Liquid Glass optical refraction, prismatic rim, and runtime config ([2fa040f](https://github.com/Himare4092/piko-newx-handy/commit/2fa040f130fa76320fcf8d3d288c3592a9cdd9b7))
 
 ## [1.5.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.4.0...v1.5.0) (2026-12-22)
 
