@@ -45,17 +45,18 @@ java -jar morphe-cli.jar patch \
 ## 収録パッチ一覧
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.4.0](https://github.com/Himare4092/piko-newx-handy/releases/tag/v1.4.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;5 patches total
+> **[v1.5.0](https://github.com/Himare4092/piko-newx-handy/releases/tag/v1.5.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;6 patches total
 <details open>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;5 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;6 patches</summary>
 <br>
 
 **Package name:** `com.twitter.android`
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Customize Liquid Glass transparency](#customize-liquid-glass-transparency) | Customizes the transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes. | • Dark mode glass transparency (%)<br>• Light mode glass transparency (%) |
-| [Enable Liquid Glass navigation bar](#enable-liquid-glass-navigation-bar) | Enables NewX's rounded Liquid Glass bottom navigation bar, disables persistent subscreen bottom nav to prevent keyboard overlap, and lets you customize the navigation bar glass transparency. | • Navigation bar glass transparency (%) |
+| [Customize Liquid Glass transparency](#customize-liquid-glass-transparency) | Customizes the default transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes (also adjustable live in Handy Settings). | • Dark mode glass transparency (%)<br>• Light mode glass transparency (%) |
+| [Enable Liquid Glass navigation bar](#enable-liquid-glass-navigation-bar) | Enables NewX's rounded Liquid Glass bottom navigation bar, adds in-app Handy Settings for live tuning, disables persistent subscreen bottom nav to prevent keyboard overlap, and lets you customize the navigation bar glass transparency. | • Navigation bar glass transparency (%)<br>• Keep navigation bar expanded while scrolling<br>• Enhanced optical refraction & prismatic rim<br>• Translucent glass-style Post (+) button |
+| [Force bottom navigation bar on tablets](#force-bottom-navigation-bar-on-tablets) | Forces the bottom navigation bar instead of the left vertical navigation rail on Android tablets (including landscape and portrait modes), while keeping centered large-screen feed width. |  |
 | [Hide Boost button](#hide-boost-button) | Hides the Boost button shown next to your name on your own post detail screen. |  |
 | [Hide Grok buttons](#hide-grok-buttons) | Hides Grok buttons on timeline posts, post details, profile headers, and Try Grok CTA buttons under posts. |  |
 | [Japanese translation for Piko NewX](#japanese-translation-for-piko-newx) | Translates Piko NewX Settings (including Translator settings) into Japanese. Apply alongside Piko's NewX patches. |  |

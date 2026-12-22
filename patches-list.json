@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "patches": [
     {
       "name": "Customize Liquid Glass transparency",
-      "description": "Customizes the transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes.",
+      "description": "Customizes the default transparency of non-navigation-bar Liquid Glass elements in Dark and Light modes (also adjustable live in Handy Settings).",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -62,7 +62,7 @@
     },
     {
       "name": "Enable Liquid Glass navigation bar",
-      "description": "Enables NewX's rounded Liquid Glass bottom navigation bar, disables persistent subscreen bottom nav to prevent keyboard overlap, and lets you customize the navigation bar glass transparency.",
+      "description": "Enables NewX's rounded Liquid Glass bottom navigation bar, adds in-app Handy Settings for live tuning, disables persistent subscreen bottom nav to prevent keyboard overlap, and lets you customize the navigation bar glass transparency.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -100,8 +100,62 @@
             "Clear (70%)": 70,
             "Crystal clear (85%)": 85
           }
+        },
+        {
+          "key": "keepNavBarExpanded",
+          "title": "Keep navigation bar expanded while scrolling",
+          "description": "Prevents the Liquid Glass navigation bar from collapsing into the bottom-left pill when scrolling the timeline.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": false,
+          "values": null
+        },
+        {
+          "key": "enhancedRefraction",
+          "title": "Enhanced optical refraction & prismatic rim",
+          "description": "Disables lean glass performance downgrades and boosts lens refraction and prismatic rainbow chromatic aberration (iOS 26 style).",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "translucentPostButton",
+          "title": "Translucent glass-style Post (+) button",
+          "description": "Makes the floating Post (+) button semi-translucent so the timeline softly shows through behind it.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
         }
       ]
+    },
+    {
+      "name": "Force bottom navigation bar on tablets",
+      "description": "Forces the bottom navigation bar instead of the left vertical navigation rail on Android tablets (including landscape and portrait modes), while keeping centered large-screen feed width.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
     },
     {
       "name": "Hide Boost button",
