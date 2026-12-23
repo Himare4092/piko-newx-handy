@@ -1,3 +1,9 @@
+## [1.8.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.8.0...v1.8.1) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* always apply per-surface GlassOptics when a surface context is active ([32086f4](https://github.com/Himare4092/piko-newx-handy/commit/32086f42780ea8cb6c7166223a7079dc63bac51f))
+
 ## [1.8.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.7.0...v1.8.0) (2026-12-23)
 
 ### ✨ New Features

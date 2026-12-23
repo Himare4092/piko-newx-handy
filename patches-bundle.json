@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T13:32:58",
-  "description": "## [1.8.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.7.0...v1.8.0) (2026-12-23)\n\n### ✨ New Features\n\n* add hierarchical per-surface Liquid Glass settings and runtime hooks ([9bc87e4](https://github.com/Himare4092/piko-newx-handy/commit/9bc87e42c174f87fb39f611675192ab07b77649d))",
-  "download_url": "https://github.com/Himare4092/piko-newx-handy/releases/download/v1.8.0/patches-1.8.0.mpp",
+  "created_at": "2026-12-23T13:48:21",
+  "description": "## [1.8.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.8.0...v1.8.1) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* always apply per-surface GlassOptics when a surface context is active ([32086f4](https://github.com/Himare4092/piko-newx-handy/commit/32086f42780ea8cb6c7166223a7079dc63bac51f))",
+  "download_url": "https://github.com/Himare4092/piko-newx-handy/releases/download/v1.8.1/patches-1.8.1.mpp",
   "signature_download_url": "",
-  "version": "1.8.0"
+  "version": "1.8.1"
 }
