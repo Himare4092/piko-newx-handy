@@ -22,6 +22,10 @@ public final class HandyGlassConfig {
     private static final String KEY_AMBIENT_RESPONSE = "lg_ambient_response";
     private static final String KEY_CHROMA_STRENGTH = "lg_chroma_strength";
     private static final String KEY_CHROMA_FULL = "lg_chroma_full";
+    private static final String KEY_TOUCH_LENS = "lg_touch_lens";
+    private static final String KEY_TOUCH_LENS_SIZE = "lg_touch_lens_size";
+    private static final String KEY_TOUCH_LENS_BLUR_DP = "lg_touch_lens_blur_dp";
+    private static final String KEY_TOUCH_LENS_TRANSPARENCY = "lg_touch_lens_transparency";
 
     private static volatile SharedPreferences prefs;
 
@@ -77,6 +81,22 @@ public final class HandyGlassConfig {
 
     public static boolean defaultChromaFull() {
         return defaultEnhancedRefraction();
+    }
+
+    public static boolean defaultTouchLensEnabled() {
+        return true;
+    }
+
+    public static int defaultTouchLensSizePercent() {
+        return 100;
+    }
+
+    public static float defaultTouchLensBlurDp() {
+        return 0.50f;
+    }
+
+    public static int defaultTouchLensTransparency() {
+        return 100;
     }
 
     // ---- Runtime getters used by patched DEX hooks ----
@@ -186,6 +206,29 @@ public final class HandyGlassConfig {
         return p != null ? p.getBoolean(KEY_CHROMA_FULL, defaultChromaFull()) : defaultChromaFull();
     }
 
+    public static boolean isTouchLensEnabled() {
+        SharedPreferences p = prefs;
+        return p != null ? p.getBoolean(KEY_TOUCH_LENS, defaultTouchLensEnabled()) : defaultTouchLensEnabled();
+    }
+
+    public static int getTouchLensSizePercent() {
+        SharedPreferences p = prefs;
+        int value = p != null ? p.getInt(KEY_TOUCH_LENS_SIZE, defaultTouchLensSizePercent()) : defaultTouchLensSizePercent();
+        return clampInt(value, 80, 160);
+    }
+
+    public static float getTouchLensBlurDp() {
+        SharedPreferences p = prefs;
+        float value = p != null ? p.getFloat(KEY_TOUCH_LENS_BLUR_DP, defaultTouchLensBlurDp()) : defaultTouchLensBlurDp();
+        return clamp(value, 0.0f, 20.0f);
+    }
+
+    public static int getTouchLensTransparency() {
+        SharedPreferences p = prefs;
+        int value = p != null ? p.getInt(KEY_TOUCH_LENS_TRANSPARENCY, defaultTouchLensTransparency()) : defaultTouchLensTransparency();
+        return clampInt(value, 0, 100);
+    }
+
     public static float getChromaModeFloat() {
         return isChromaFull() ? 1.0f : 0.0f;
     }
@@ -223,7 +266,11 @@ public final class HandyGlassConfig {
             float specularIntensity,
             float ambientResponse,
             float chromaStrength,
-            boolean chromaFull
+            boolean chromaFull,
+            boolean touchLensEnabled,
+            int touchLensSizePercent,
+            float touchLensBlurDp,
+            int touchLensTransparency
     ) {
         init(context);
         SharedPreferences p = prefs;
@@ -239,6 +286,10 @@ public final class HandyGlassConfig {
                 .putFloat(KEY_AMBIENT_RESPONSE, clamp(ambientResponse, 0.0f, 1.0f))
                 .putFloat(KEY_CHROMA_STRENGTH, clamp(chromaStrength, 0.0f, 1.0f))
                 .putBoolean(KEY_CHROMA_FULL, chromaFull)
+                .putBoolean(KEY_TOUCH_LENS, touchLensEnabled)
+                .putInt(KEY_TOUCH_LENS_SIZE, clampInt(touchLensSizePercent, 80, 160))
+                .putFloat(KEY_TOUCH_LENS_BLUR_DP, clamp(touchLensBlurDp, 0.0f, 20.0f))
+                .putInt(KEY_TOUCH_LENS_TRANSPARENCY, clampInt(touchLensTransparency, 0, 100))
                 .commit();
     }
 
@@ -257,6 +308,10 @@ public final class HandyGlassConfig {
                 .remove(KEY_AMBIENT_RESPONSE)
                 .remove(KEY_CHROMA_STRENGTH)
                 .remove(KEY_CHROMA_FULL)
+                .remove(KEY_TOUCH_LENS)
+                .remove(KEY_TOUCH_LENS_SIZE)
+                .remove(KEY_TOUCH_LENS_BLUR_DP)
+                .remove(KEY_TOUCH_LENS_TRANSPARENCY)
                 .commit();
     }
 

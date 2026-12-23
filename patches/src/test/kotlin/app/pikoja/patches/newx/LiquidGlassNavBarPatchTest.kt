@@ -225,7 +225,10 @@ class LiquidGlassNavBarPatchTest {
         var glassOpticsCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
         var resolvedOpticsCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
         var resolvedStyleCd: com.android.tools.smali.dexlib2.iface.ClassDef? = null
+        val hazeAllClasses = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()
         val hazeGlassClasses = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()
+        val allClassesByType = mutableMapOf<String, com.android.tools.smali.dexlib2.iface.ClassDef>()
+        var glassBottomBarTarget: Pair<com.android.tools.smali.dexlib2.iface.ClassDef, String>? = null
         var fabRendererRef: com.android.tools.smali.dexlib2.iface.reference.MethodReference? = null
         var colorCopyRef: com.android.tools.smali.dexlib2.iface.reference.MethodReference? = null
         val fabCandidates = mutableMapOf<String, com.android.tools.smali.dexlib2.iface.ClassDef>()
@@ -243,6 +246,10 @@ class LiquidGlassNavBarPatchTest {
                 )
                 for (cd in dex.classes) {
                     val type = cd.type
+                    allClassesByType[type] = cd
+                    if (type.startsWith("Ldev/chrisbanes/haze/")) {
+                        hazeAllClasses.add(cd)
+                    }
                     when {
                         type == "Lcom/x/android/main/MainActivity;" -> {
                             val mc = mutableOf(cd)
@@ -355,6 +362,7 @@ class LiquidGlassNavBarPatchTest {
                                     val mc = mutableOf(cd)
                                     val mutMethod = mc.methods.first { methodKey(it) == methodKey(m) }
                                     bottomBarDockVariantPatched += patchBottomBarVariantToDock(mutMethod)
+                                    glassBottomBarTarget = cd to methodKey(m)
                                 }
                             }
                         }
@@ -440,6 +448,42 @@ class LiquidGlassNavBarPatchTest {
                 m.parameterTypes == resolvedFabRef.parameterTypes
         }
         assertTrue(patchFabContainerAlpha(mutFabMethod, resolvedColorCopyRef, TRANSLUCENT_FAB_ALPHA))
+
+        val (glassBarCd, glassBarKey) = assertNotNull(glassBottomBarTarget, "Expected GlassBottomBar in local NewX APKM")
+        val glassBarMutClass = mutableOf(glassBarCd)
+        val glassBarMutMethod = glassBarMutClass.methods.first { methodKey(it) == glassBarKey }
+        val touchLensRefs = assertNotNull(
+            discoverTouchLensRefs(
+                glassBottomBarClass = glassBarCd,
+                glassBottomBarMethod = glassBarMutMethod,
+                classByType = { t -> allClassesByType[t] },
+                hazeClasses = hazeAllClasses,
+            ),
+            "Expected all TouchLensRefs discovered dynamically from local NewX APKM",
+        )
+        fun stubFnClass(type: String, iface: String) = MutableClass(
+            ImmutableClassDef(type, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", listOf(iface), null, null, null, emptyList()),
+        )
+        val graphicsFnMut = stubFnClass(HANDY_LENS_GRAPHICS_FN_TYPE, "Lkotlin/jvm/functions/Function1;")
+        val placeFnMut = stubFnClass(HANDY_LENS_PLACE_FN_TYPE, "Lkotlin/jvm/functions/Function1;")
+        val layoutFnMut = stubFnClass(HANDY_LENS_LAYOUT_FN_TYPE, "Lkotlin/jvm/functions/Function3;")
+        val styleFnMut = stubFnClass(HANDY_LENS_STYLE_FN_TYPE, "Lkotlin/jvm/functions/Function1;")
+        assertTrue(
+            installTouchLensOverlay(
+                refs = touchLensRefs,
+                glassBottomBarClass = glassBarMutClass,
+                glassBottomBarMethod = glassBarMutMethod,
+                graphicsFnClass = graphicsFnMut,
+                placeFnClass = placeFnMut,
+                layoutFnClass = layoutFnMut,
+                styleFnClass = styleFnMut,
+            ),
+            "Expected installTouchLensOverlay to succeed on local NewX APKM",
+        )
+        patchedClasses[HANDY_LENS_GRAPHICS_FN_TYPE] = graphicsFnMut
+        patchedClasses[HANDY_LENS_PLACE_FN_TYPE] = placeFnMut
+        patchedClasses[HANDY_LENS_LAYOUT_FN_TYPE] = layoutFnMut
+        patchedClasses[HANDY_LENS_STYLE_FN_TYPE] = styleFnMut
 
         // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.
         val pool = DexPool(Opcodes.getDefault())

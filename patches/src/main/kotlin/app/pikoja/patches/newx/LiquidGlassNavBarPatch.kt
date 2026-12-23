@@ -30,6 +30,7 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Logger
 
@@ -37,7 +38,7 @@ private const val ANDROID_MAIN_SCOPE = "Lcom/x/android/main/"
 private const val MAIN_SCOPE = "Lcom/x/main/"
 private const val ANDROID_HAZE_SCOPE = "Lcom/x/android/haze/"
 private const val HAZE_SCOPE = "Lcom/x/haze/"
-private const val HAZE_GLASS_SCOPE = "Ldev/chrisbanes/haze/glass/"
+internal const val HAZE_GLASS_SCOPE = "Ldev/chrisbanes/haze/glass/"
 private const val FAB_UI_SCOPE = "Lcom/x/composer/fab/ui/"
 internal const val GLASS_UI_SCOPE = "Lcom/x/ui/common/glass/"
 
@@ -185,6 +186,7 @@ val liquidGlassNavBarPatch = patch(
         val bottomBarVariantTargets = mutableListOf<Pair<ClassDef, String>>()
         val expansionCheckTargets = mutableListOf<Pair<ClassDef, String>>()
         val samsungLiftInPlaceTargets = mutableListOf<Pair<ClassDef, String>>()
+        val hazeAllClasses = mutableListOf<ClassDef>()
         val hazeGlassClasses = mutableListOf<ClassDef>()
         var glassOpticsClass: ClassDef? = null
         var resolvedOpticsClass: ClassDef? = null
@@ -253,6 +255,7 @@ val liquidGlassNavBarPatch = patch(
                 }
 
                 type.startsWith(HAZE_GLASS_SCOPE) -> {
+                    hazeAllClasses.add(classDef)
                     hazeGlassClasses.add(classDef)
                     if (glassOpticsClass == null && classToStringContains(classDef, GLASS_OPTICS_MARKER)) {
                         glassOpticsClass = classDef
@@ -263,6 +266,10 @@ val liquidGlassNavBarPatch = patch(
                     if (resolvedStyleClass == null && classToStringContains(classDef, RESOLVED_STYLE_MARKER)) {
                         resolvedStyleClass = classDef
                     }
+                }
+
+                type.startsWith("Ldev/chrisbanes/haze/") -> {
+                    hazeAllClasses.add(classDef)
                 }
 
                 type.startsWith(FAB_UI_SCOPE) && fabRendererRef == null -> {
@@ -318,9 +325,36 @@ val liquidGlassNavBarPatch = patch(
         }
 
         var bottomBarVariantPatched = 0
+        var touchLensPatched = 0
         for ((classDef, key) in bottomBarVariantTargets) {
-            val method = mutableClassDefBy(classDef).methods.first { methodKey(it) == key }
+            val mutClass = mutableClassDefBy(classDef)
+            val method = mutClass.methods.first { methodKey(it) == key }
             bottomBarVariantPatched += patchBottomBarVariantToDock(method)
+
+            val graphicsFnCd = classDefByOrNull(HANDY_LENS_GRAPHICS_FN_TYPE)
+            val placeFnCd = classDefByOrNull(HANDY_LENS_PLACE_FN_TYPE)
+            val layoutFnCd = classDefByOrNull(HANDY_LENS_LAYOUT_FN_TYPE)
+            val styleFnCd = classDefByOrNull(HANDY_LENS_STYLE_FN_TYPE)
+            if (touchLensPatched == 0 && graphicsFnCd != null && placeFnCd != null && layoutFnCd != null && styleFnCd != null) {
+                val lensRefs = discoverTouchLensRefs(
+                    glassBottomBarClass = classDef,
+                    glassBottomBarMethod = method,
+                    classByType = { t -> classDefByOrNull(t) },
+                    hazeClasses = hazeAllClasses,
+                )
+                if (lensRefs != null && installTouchLensOverlay(
+                        refs = lensRefs,
+                        glassBottomBarClass = mutClass,
+                        glassBottomBarMethod = method,
+                        graphicsFnClass = mutableClassDefBy(graphicsFnCd),
+                        placeFnClass = mutableClassDefBy(placeFnCd),
+                        layoutFnClass = mutableClassDefBy(layoutFnCd),
+                        styleFnClass = mutableClassDefBy(styleFnCd),
+                    )
+                ) {
+                    touchLensPatched++
+                }
+            }
         }
 
         var expansionPatched = 0
@@ -404,7 +438,7 @@ val liquidGlassNavBarPatch = patch(
             "Enable Liquid Glass navigation bar applied: glassBottomNav=$glassNavPatched, " +
                 "persistentNavOff=$persistentNavPatched, persistentDmNavOff=$persistentDmNavPatched, " +
                 "hazeBlur=$hazeBlurPatched, navBarTransparencyDefault=$targetTransparency% " +
-                "(barDockVariant=$bottomBarVariantPatched), " +
+                "(barDockVariant=$bottomBarVariantPatched, touchLens=$touchLensPatched), " +
                 "keepExpanded=$alwaysExpanded (patched=$expansionPatched), moveToTab=$moveToTabPatched, " +
                 "enhancedRefractionDefault=$enableEnhancedRefraction " +
                 "(leanOff=$leanOffPatched, clearOptics=$opticsBoosted, opticsRedirect=$opticsRedirected, styleFields=$styleFieldsBoosted), " +
@@ -739,6 +773,27 @@ internal fun boostClearGlassOpticsClinit(
         replacements.add(Triple(i, regA, handyGlassFloatGetter(getterName)))
     }
     var patched = 0
+    // Record GlassOptics.Clear in HandyGlassLensBridge right after sput-object Clear
+    val clearSputIdx = sputIndices[1]
+    val clearReg = (instructions[clearSputIdx] as OneRegisterInstruction).registerA
+    val setClearPresetRef = ImmutableMethodReference(
+        HANDY_GLASS_LENS_BRIDGE_TYPE,
+        "setClearOpticsPreset",
+        listOf("Ljava/lang/Object;"),
+        "V",
+    )
+    val setClearInsn = if (clearReg < 16) {
+        BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, clearReg, 0, 0, 0, 0, setClearPresetRef)
+    } else {
+        com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+            Opcode.INVOKE_STATIC_RANGE,
+            clearReg,
+            1,
+            setClearPresetRef,
+        )
+    }
+    clinit.addInstruction(clearSputIdx + 1, setClearInsn)
+
     for ((idx, regA, getterRef) in replacements.sortedByDescending { it.first }) {
         clinit.replaceInstruction(
             idx,
@@ -775,22 +830,47 @@ internal fun redirectGlassOpticsReadsToClear(
     mutableClass: app.morphe.patcher.util.proxy.mutableTypes.MutableClass,
     clearOpticsField: FieldReference,
 ): Int {
+    val resolveRef = ImmutableMethodReference(
+        HANDY_GLASS_LENS_BRIDGE_TYPE,
+        "resolveOptics",
+        listOf("Ljava/lang/Object;"),
+        "Ljava/lang/Object;",
+    )
+    val opticsTypeRef = com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference(clearOpticsField.type)
     var patched = 0
     for (method in mutableClass.methods) {
         if (isDataObjectBoilerplateMethod(method.name)) continue
         val instructions = method.implementation?.instructions ?: continue
+        val insertPoints = mutableListOf<Pair<Int, Int>>()
         for (i in instructions.indices) {
             val insn = instructions[i]
             if (insn.opcode != Opcode.IGET_OBJECT) continue
             val fRef = (insn as? ReferenceInstruction)?.reference as? FieldReference ?: continue
             if (fRef.type == clearOpticsField.type && fRef.definingClass != mutableClass.type) {
                 val regA = (insn as TwoRegisterInstruction).registerA
-                method.replaceInstruction(
-                    i,
-                    BuilderInstruction21c(Opcode.SGET_OBJECT, regA, clearOpticsField),
-                )
-                patched++
+                insertPoints.add((i + 1) to regA)
             }
+        }
+        for ((idx, regA) in insertPoints.sortedByDescending { it.first }) {
+            val callInsn = if (regA < 16) {
+                BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, regA, 0, 0, 0, 0, resolveRef)
+            } else {
+                com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                    Opcode.INVOKE_STATIC_RANGE,
+                    regA,
+                    1,
+                    resolveRef,
+                )
+            }
+            method.addInstructions(
+                idx,
+                listOf(
+                    callInsn,
+                    BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, regA),
+                    BuilderInstruction21c(Opcode.CHECK_CAST, regA, opticsTypeRef),
+                ),
+            )
+            patched++
         }
     }
     return patched

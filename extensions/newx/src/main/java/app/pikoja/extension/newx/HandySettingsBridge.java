@@ -240,6 +240,10 @@ public final class HandySettingsBridge {
         final float[] ambient = { HandyGlassConfig.getAmbientResponse() };
         final float[] chroma = { HandyGlassConfig.getChromaStrength() };
         final boolean[] chromaFull = { HandyGlassConfig.isChromaFull() };
+        final boolean[] touchLens = { HandyGlassConfig.isTouchLensEnabled() };
+        final int[] lensSize = { HandyGlassConfig.getTouchLensSizePercent() };
+        final float[] lensBlur = { HandyGlassConfig.getTouchLensBlurDp() };
+        final int[] lensTrans = { HandyGlassConfig.getTouchLensTransparency() };
 
         // 1. Blur radius (0.00dp .. 20.00dp, step 0.25dp -> 0..80)
         SliderHandle sBlur = addSlider(
@@ -330,6 +334,41 @@ public final class HandySettingsBridge {
                 checked -> chromaFull[0] = checked
         );
 
+        // 11. Touch & slide floating magnifying glass lens toggle
+        Switch swTouchLens = addSwitchRow(
+                activity, container, dark,
+                ja ? "タッチ・スライド時の拡大ガラスレンズ" : "Touch & slide magnifying glass lens",
+                touchLens[0],
+                checked -> touchLens[0] = checked
+        );
+
+        // 12. Touch lens size (80% .. 160%, progress 0..80)
+        SliderHandle sLensSize = addSlider(
+                activity, container, dark,
+                ja ? "拡大レンズのサイズ" : "Magnifying lens size",
+                80, lensSize[0] - 80,
+                p -> (p + 80) + "%",
+                p -> lensSize[0] = p + 80
+        );
+
+        // 13. Touch lens blur radius (0.00dp .. 20.00dp, step 0.25dp -> 0..80)
+        SliderHandle sLensBlur = addSlider(
+                activity, container, dark,
+                ja ? "拡大レンズのぼかし量 (Blur)" : "Magnifying lens blur radius",
+                80, Math.round(lensBlur[0] * 4f),
+                p -> String.format(Locale.US, "%.2f dp", p / 4f),
+                p -> lensBlur[0] = p / 4f
+        );
+
+        // 14. Touch lens transparency (0% .. 100%)
+        SliderHandle sLensTrans = addSlider(
+                activity, container, dark,
+                ja ? "拡大レンズの透明度" : "Magnifying lens transparency",
+                100, lensTrans[0],
+                p -> p + "%",
+                p -> lensTrans[0] = p
+        );
+
         AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(dark))
                 .setTitle("Liquid Glass")
                 .setView(scroll)
@@ -345,7 +384,11 @@ public final class HandySettingsBridge {
                             specular[0],
                             ambient[0],
                             chroma[0],
-                            chromaFull[0]
+                            chromaFull[0],
+                            touchLens[0],
+                            lensSize[0],
+                            lensBlur[0],
+                            lensTrans[0]
                     );
                     restartApp(activity);
                 })
@@ -368,6 +411,10 @@ public final class HandySettingsBridge {
                     ambient[0] = HandyGlassConfig.getAmbientResponse();
                     chroma[0] = HandyGlassConfig.getChromaStrength();
                     chromaFull[0] = HandyGlassConfig.isChromaFull();
+                    touchLens[0] = HandyGlassConfig.isTouchLensEnabled();
+                    lensSize[0] = HandyGlassConfig.getTouchLensSizePercent();
+                    lensBlur[0] = HandyGlassConfig.getTouchLensBlurDp();
+                    lensTrans[0] = HandyGlassConfig.getTouchLensTransparency();
 
                     sBlur.setProgress(Math.round(blurDp[0] * 4f));
                     sNavTrans.setProgress(navTrans[0]);
@@ -379,6 +426,10 @@ public final class HandySettingsBridge {
                     sAmbient.setProgress(Math.round(ambient[0] * 100f));
                     sChroma.setProgress(Math.round(chroma[0] * 100f));
                     swChromaFull.setChecked(chromaFull[0]);
+                    swTouchLens.setChecked(touchLens[0]);
+                    sLensSize.setProgress(lensSize[0] - 80);
+                    sLensBlur.setProgress(Math.round(lensBlur[0] * 4f));
+                    sLensTrans.setProgress(lensTrans[0]);
 
                     Toast.makeText(
                             activity,
