@@ -121,12 +121,7 @@ internal fun addHandyApplySurfaceBlurMethod(
     val pBaseStyle = 13
     val styleFnInit = ImmutableMethodReference(HANDY_LENS_STYLE_FN_TYPE, "<init>", listOf("Ljava/lang/Object;"), "V")
 
-    // If !HandyGlassConfig.hasActiveSurfaceBlurOverride(), return baseStyle unchanged.
-    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, HAS_SURFACE_BLUR_OVERRIDE_REF))
-    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
-    b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("return_base")))
-
-    // v12 = active surface key ("reply" | "dm" | "header")
+    // v12 = active surface key ("reply" | "dm" | "header"); if null, return baseStyle unchanged.
     b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, GET_ACTIVE_SURFACE_REF))
     b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 12))
     b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 12, b.getLabel("return_base")))
