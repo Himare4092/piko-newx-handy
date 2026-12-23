@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "patches": [
     {
       "name": "Customize Liquid Glass transparency",
@@ -123,6 +123,79 @@
           "key": "translucentPostButton",
           "title": "Translucent glass-style Post (+) button",
           "description": "Makes the floating Post (+) button semi-translucent so the timeline softly shows through behind it.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Enable extra Liquid Glass UI & quality",
+      "description": "Enables remaining NewX Liquid Glass UI flags (floating app bar, app bar band, X Chat conversation header, all-screen nav bar collapse) and disables remaining lean/downscale Haze performance downgrades.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "floatingAppBar",
+          "title": "Floating app bar Liquid Glass",
+          "description": "Forces android_x_lite_glass_floating_app_bar_enabled to true.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "appBarBand",
+          "title": "App bar band Liquid Glass",
+          "description": "Forces android_x_lite_glass_app_bar_band_enabled to true.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "xChatHeader",
+          "title": "X Chat conversation header Liquid Glass",
+          "description": "Forces xchat_liquid_glass_convo_header_enabled to true.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "collapseAllScreens",
+          "title": "Collapse bottom nav bar on all screens",
+          "description": "Forces android_x_lite_glass_bottom_nav_collapse_all_screens_enabled to true.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "disableExtraLeanDowngrades",
+          "title": "Disable remaining lean/downscale Haze downgrades",
+          "description": "Turns off status bar, gallery, flying picture, and feed consolidated downscale Haze performance flags for maximum glass quality.",
           "required": true,
           "type": "kotlin.Boolean",
           "default": true,

@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.6.0...v1.7.0) (2026-12-23)
+
+### ✨ New Features
+
+* add Enable extra Liquid Glass UI & quality patch ([db0ab1a](https://github.com/Himare4092/piko-newx-handy/commit/db0ab1a84a798cd5b4f6c1c6ec9d2d2c5868b9b7))
+
 ## [1.6.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.5.2...v1.6.0) (2026-12-23)
 
 ### ✨ New Features
