@@ -485,6 +485,30 @@ class LiquidGlassNavBarPatchTest {
         patchedClasses[HANDY_LENS_LAYOUT_FN_TYPE] = layoutFnMut
         patchedClasses[HANDY_LENS_STYLE_FN_TYPE] = styleFnMut
 
+        val applySurfaceBlurRef = addHandyApplySurfaceBlurMethod(touchLensRefs, glassBarMutClass)
+        val n0Type = touchLensRefs.transparentStyleFactoryRef.definingClass
+        val n0Cd = assertNotNull(allClassesByType[n0Type], "Expected n0 glass class $n0Type")
+        assertTrue(
+            patchN0CSurfaceHooks(mutableOf(n0Cd), applySurfaceBlurRef, touchLensRefs.glassStyleType),
+            "Expected patchN0CSurfaceHooks to succeed on $n0Type",
+        )
+        var surfaceHooksWrapped = 0
+        for ((type, cd) in allClassesByType) {
+            val surface = surfaceKeyForCallerType(type) ?: continue
+            val hasCall = cd.methods.any { m ->
+                m.implementation?.instructions?.any { insn ->
+                    val r = (insn as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.MethodReference
+                    r != null && isN0GlassModifierCall(r, n0Type)
+                } == true
+            }
+            if (!hasCall) continue
+            val mc = mutableOf(cd)
+            for (m in mc.methods) {
+                surfaceHooksWrapped += wrapN0CallsWithSurface(m, n0Type, surface)
+            }
+        }
+        assertTrue(surfaceHooksWrapped >= 1, "Expected >= 1 per-surface n0 glass call wrapped, got $surfaceHooksWrapped")
+
         // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.
         val pool = DexPool(Opcodes.getDefault())
         for (mc in patchedClasses.values) {

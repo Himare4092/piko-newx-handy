@@ -188,6 +188,7 @@ val liquidGlassNavBarPatch = patch(
         val samsungLiftInPlaceTargets = mutableListOf<Pair<ClassDef, String>>()
         val hazeAllClasses = mutableListOf<ClassDef>()
         val hazeGlassClasses = mutableListOf<ClassDef>()
+        val surfaceCallerClasses = mutableListOf<Pair<ClassDef, String>>()
         var glassOpticsClass: ClassDef? = null
         var resolvedOpticsClass: ClassDef? = null
         var resolvedStyleClass: ClassDef? = null
@@ -237,6 +238,10 @@ val liquidGlassNavBarPatch = patch(
                     if (colorCopyRef == null) {
                         colorCopyRef = findComposeColorCopyRef(classDef)
                     }
+                }
+
+                surfaceKeyForCallerType(type) != null -> {
+                    surfaceCallerClasses.add(classDef to surfaceKeyForCallerType(type)!!)
                 }
 
                 type.startsWith(GLASS_UI_SCOPE) -> {
@@ -326,6 +331,7 @@ val liquidGlassNavBarPatch = patch(
 
         var bottomBarVariantPatched = 0
         var touchLensPatched = 0
+        var perSurfaceHooksPatched = 0
         for ((classDef, key) in bottomBarVariantTargets) {
             val mutClass = mutableClassDefBy(classDef)
             val method = mutClass.methods.first { methodKey(it) == key }
@@ -353,6 +359,18 @@ val liquidGlassNavBarPatch = patch(
                     )
                 ) {
                     touchLensPatched++
+                    val applySurfaceBlurRef = addHandyApplySurfaceBlurMethod(lensRefs, mutClass)
+                    val n0Type = lensRefs.transparentStyleFactoryRef.definingClass
+                    classDefByOrNull(n0Type)?.let { n0Cd ->
+                        if (patchN0CSurfaceHooks(mutableClassDefBy(n0Cd), applySurfaceBlurRef, lensRefs.glassStyleType)) {
+                            for ((callerCd, surface) in surfaceCallerClasses) {
+                                val callerMut = mutableClassDefBy(callerCd)
+                                for (m in callerMut.methods) {
+                                    perSurfaceHooksPatched += wrapN0CallsWithSurface(m, n0Type, surface)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -438,7 +456,7 @@ val liquidGlassNavBarPatch = patch(
             "Enable Liquid Glass navigation bar applied: glassBottomNav=$glassNavPatched, " +
                 "persistentNavOff=$persistentNavPatched, persistentDmNavOff=$persistentDmNavPatched, " +
                 "hazeBlur=$hazeBlurPatched, navBarTransparencyDefault=$targetTransparency% " +
-                "(barDockVariant=$bottomBarVariantPatched, touchLens=$touchLensPatched), " +
+                "(barDockVariant=$bottomBarVariantPatched, touchLens=$touchLensPatched, perSurfaceHooks=$perSurfaceHooksPatched), " +
                 "keepExpanded=$alwaysExpanded (patched=$expansionPatched), moveToTab=$moveToTabPatched, " +
                 "enhancedRefractionDefault=$enableEnhancedRefraction " +
                 "(leanOff=$leanOffPatched, clearOptics=$opticsBoosted, opticsRedirect=$opticsRedirected, styleFields=$styleFieldsBoosted), " +

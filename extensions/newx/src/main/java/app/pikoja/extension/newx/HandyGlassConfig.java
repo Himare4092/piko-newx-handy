@@ -27,6 +27,70 @@ public final class HandyGlassConfig {
     private static final String KEY_TOUCH_LENS_BLUR_DP = "lg_touch_lens_blur_dp";
     private static final String KEY_TOUCH_LENS_TRANSPARENCY = "lg_touch_lens_transparency";
 
+    // Per-surface overrides (Reply bar, DM header/chat, Header/App bar band)
+    private static final String KEY_REPLY_DARK_TRANSPARENCY = "lg_reply_dark_transparency";
+    private static final String KEY_REPLY_LIGHT_TRANSPARENCY = "lg_reply_light_transparency";
+    private static final String KEY_REPLY_BLUR_DP = "lg_reply_blur_dp";
+
+    private static final String KEY_DM_DARK_TRANSPARENCY = "lg_dm_dark_transparency";
+    private static final String KEY_DM_LIGHT_TRANSPARENCY = "lg_dm_light_transparency";
+    private static final String KEY_DM_BLUR_DP = "lg_dm_blur_dp";
+
+    private static final String KEY_HEADER_DARK_TRANSPARENCY = "lg_header_dark_transparency";
+    private static final String KEY_HEADER_LIGHT_TRANSPARENCY = "lg_header_light_transparency";
+    private static final String KEY_HEADER_BLUR_DP = "lg_header_blur_dp";
+
+    // Per-surface optical overrides (refraction, specular, Fresnel, rainbow chromatic aberration)
+    private static final String SUF_REFRACTION_STRENGTH = "_refraction_strength";
+    private static final String SUF_REFRACTION_DISPLACEMENT = "_refraction_displacement_dp";
+    private static final String SUF_SPECULAR = "_specular_intensity";
+    private static final String SUF_AMBIENT = "_ambient_response";
+    private static final String SUF_CHROMA = "_chroma_strength";
+    private static final String SUF_CHROMA_FULL = "_chroma_full";
+
+    public static final String SURFACE_REPLY = "reply";
+    public static final String SURFACE_DM = "dm";
+    public static final String SURFACE_HEADER = "header";
+
+    private static final ThreadLocal<String> ACTIVE_SURFACE = new ThreadLocal<>();
+
+    public static void pushSurface(String surface) {
+        ACTIVE_SURFACE.set(surface);
+    }
+
+    public static void popSurface() {
+        ACTIVE_SURFACE.remove();
+    }
+
+    public static String getActiveSurface() {
+        return ACTIVE_SURFACE.get();
+    }
+
+    /**
+     * If a per-surface context ("reply", "dm", "header") is active, replaces the Compose ULong
+     * Color's alpha byte (bits 56..63) with that surface's configured dark/light transparency.
+     */
+    public static long resolveTintColor(long originalColor, boolean isDark) {
+        String surface = ACTIVE_SURFACE.get();
+        if (surface == null) return originalColor;
+        int transparency = isDark ? getSurfaceDarkTransparency(surface) : getSurfaceLightTransparency(surface);
+        int alpha = Math.round(((100 - transparency) / 100.0f) * 255.0f);
+        if (alpha < 0) alpha = 0;
+        if (alpha > 255) alpha = 255;
+        long rgbMask = 0x00FFFFFFFFFFFFFFL;
+        long alphaBits = ((long) alpha) << 56;
+        return (originalColor & rgbMask) | alphaBits;
+    }
+
+    /**
+     * Returns true if the active surface has an explicit per-surface blur override stored in prefs.
+     */
+
+    public static float getActiveSurfaceBlurDp() {
+        String surface = ACTIVE_SURFACE.get();
+        return surface != null ? getSurfaceBlurDp(surface) : getBlurRadiusDp();
+    }
+
     private static volatile SharedPreferences prefs;
 
     private HandyGlassConfig() {}
@@ -184,24 +248,32 @@ public final class HandyGlassConfig {
     }
 
     public static float getSpecularIntensity() {
+        String s = ACTIVE_SURFACE.get();
+        if (s != null) return getSurfaceSpecularIntensity(s);
         SharedPreferences p = prefs;
         float value = p != null ? p.getFloat(KEY_SPECULAR_INTENSITY, defaultSpecularIntensity()) : defaultSpecularIntensity();
         return clamp(value, 0.0f, 1.0f);
     }
 
     public static float getAmbientResponse() {
+        String s = ACTIVE_SURFACE.get();
+        if (s != null) return getSurfaceAmbientResponse(s);
         SharedPreferences p = prefs;
         float value = p != null ? p.getFloat(KEY_AMBIENT_RESPONSE, defaultAmbientResponse()) : defaultAmbientResponse();
         return clamp(value, 0.0f, 1.0f);
     }
 
     public static float getChromaStrength() {
+        String s = ACTIVE_SURFACE.get();
+        if (s != null) return getSurfaceChromaStrength(s);
         SharedPreferences p = prefs;
         float value = p != null ? p.getFloat(KEY_CHROMA_STRENGTH, defaultChromaStrength()) : defaultChromaStrength();
         return clamp(value, 0.0f, 1.0f);
     }
 
     public static boolean isChromaFull() {
+        String s = ACTIVE_SURFACE.get();
+        if (s != null) return isSurfaceChromaFull(s);
         SharedPreferences p = prefs;
         return p != null ? p.getBoolean(KEY_CHROMA_FULL, defaultChromaFull()) : defaultChromaFull();
     }
@@ -227,6 +299,196 @@ public final class HandyGlassConfig {
         SharedPreferences p = prefs;
         int value = p != null ? p.getInt(KEY_TOUCH_LENS_TRANSPARENCY, defaultTouchLensTransparency()) : defaultTouchLensTransparency();
         return clampInt(value, 0, 100);
+    }
+
+    // ---- Per-surface getters (fallback to shared Normal / Blur defaults) ----
+
+    public static int getSurfaceDarkTransparency(String surface) {
+        SharedPreferences p = prefs;
+        int fallback = getDarkGlassTransparency();
+        if (p == null) return fallback;
+        String key = surfaceDarkKey(surface);
+        return key != null ? clampInt(p.getInt(key, fallback), 0, 100) : fallback;
+    }
+
+    public static int getSurfaceLightTransparency(String surface) {
+        SharedPreferences p = prefs;
+        int fallback = getLightGlassTransparency();
+        if (p == null) return fallback;
+        String key = surfaceLightKey(surface);
+        return key != null ? clampInt(p.getInt(key, fallback), 0, 100) : fallback;
+    }
+
+    public static float getSurfaceBlurDp(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = getBlurRadiusDp();
+        if (p == null) return fallback;
+        String key = surfaceBlurKey(surface);
+        return key != null ? clamp(p.getFloat(key, fallback), 0.0f, 32.0f) : fallback;
+    }
+
+    public static float getSurfaceAlpha(String surface, boolean isDark) {
+        int transparency = isDark ? getSurfaceDarkTransparency(surface) : getSurfaceLightTransparency(surface);
+        return (100 - transparency) / 100.0f;
+    }
+
+    public static float getSurfaceRefractionStrength(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = defaultRefractionStrength();
+        if (p != null) {
+            fallback = clamp(p.getFloat(KEY_REFRACTION_STRENGTH, fallback), 0.0f, 1.0f);
+            String key = surfaceOpticsKey(surface, SUF_REFRACTION_STRENGTH);
+            if (key != null && p.contains(key)) {
+                return clamp(p.getFloat(key, fallback), 0.0f, 1.0f);
+            }
+        }
+        return fallback;
+    }
+
+    public static float getSurfaceRefractionDisplacementDp(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = defaultRefractionDisplacementDp();
+        if (p != null) {
+            fallback = clamp(p.getFloat(KEY_REFRACTION_DISPLACEMENT_DP, fallback), 0.0f, 100.0f);
+            String key = surfaceOpticsKey(surface, SUF_REFRACTION_DISPLACEMENT);
+            if (key != null && p.contains(key)) {
+                return clamp(p.getFloat(key, fallback), 0.0f, 100.0f);
+            }
+        }
+        return fallback;
+    }
+
+    public static float getSurfaceRefractionFoldStrength(String surface) {
+        return clamp(getSurfaceRefractionStrength(surface) * 0.76f, 0.0f, 0.85f);
+    }
+
+    public static float getSurfaceRefractionHeightFraction(String surface) {
+        float s = getSurfaceRefractionStrength(surface);
+        if (s <= 0.01f) return 0.0f;
+        return clamp(0.18f + 0.17f * s, 0.0f, 0.35f);
+    }
+
+    public static float getSurfaceEffectiveRefractionDisplacementDp(String surface) {
+        float base = getSurfaceRefractionDisplacementDp(surface);
+        float s = getSurfaceRefractionStrength(surface);
+        if (s <= 0.01f || base <= 0.01f) return 0.0f;
+        return clamp(base * (0.55f + 0.45f * s), 0.0f, 56.0f);
+    }
+
+    public static float getSurfaceSpecularIntensity(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = defaultSpecularIntensity();
+        if (p != null) {
+            fallback = clamp(p.getFloat(KEY_SPECULAR_INTENSITY, fallback), 0.0f, 1.0f);
+            String key = surfaceOpticsKey(surface, SUF_SPECULAR);
+            if (key != null && p.contains(key)) {
+                return clamp(p.getFloat(key, fallback), 0.0f, 1.0f);
+            }
+        }
+        return fallback;
+    }
+
+    public static float getSurfaceAmbientResponse(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = defaultAmbientResponse();
+        if (p != null) {
+            fallback = clamp(p.getFloat(KEY_AMBIENT_RESPONSE, fallback), 0.0f, 1.0f);
+            String key = surfaceOpticsKey(surface, SUF_AMBIENT);
+            if (key != null && p.contains(key)) {
+                return clamp(p.getFloat(key, fallback), 0.0f, 1.0f);
+            }
+        }
+        return fallback;
+    }
+
+    public static float getSurfaceChromaStrength(String surface) {
+        SharedPreferences p = prefs;
+        float fallback = defaultChromaStrength();
+        if (p != null) {
+            fallback = clamp(p.getFloat(KEY_CHROMA_STRENGTH, fallback), 0.0f, 1.0f);
+            String key = surfaceOpticsKey(surface, SUF_CHROMA);
+            if (key != null && p.contains(key)) {
+                return clamp(p.getFloat(key, fallback), 0.0f, 1.0f);
+            }
+        }
+        return fallback;
+    }
+
+    public static boolean isSurfaceChromaFull(String surface) {
+        SharedPreferences p = prefs;
+        boolean fallback = defaultChromaFull();
+        if (p != null) {
+            fallback = p.getBoolean(KEY_CHROMA_FULL, fallback);
+            String key = surfaceOpticsKey(surface, SUF_CHROMA_FULL);
+            if (key != null && p.contains(key)) {
+                return p.getBoolean(key, fallback);
+            }
+        }
+        return fallback;
+    }
+
+    private static String surfaceOpticsKey(String surface, String suffix) {
+        if (SURFACE_REPLY.equals(surface) || SURFACE_DM.equals(surface) || SURFACE_HEADER.equals(surface)) {
+            return "lg_" + surface + suffix;
+        }
+        return null;
+    }
+
+    public static float getActiveSurfaceRefractionStrength() {
+        String s = ACTIVE_SURFACE.get();
+        return s != null ? getSurfaceRefractionStrength(s) : getRefractionStrength();
+    }
+
+    public static float getActiveSurfaceRefractionHeightFraction() {
+        String s = ACTIVE_SURFACE.get();
+        return s != null ? getSurfaceRefractionHeightFraction(s) : getRefractionHeightFraction();
+    }
+
+    public static float getActiveSurfaceEffectiveDisplacementDp() {
+        String s = ACTIVE_SURFACE.get();
+        return s != null ? getSurfaceEffectiveRefractionDisplacementDp(s) : getEffectiveRefractionDisplacementDp();
+    }
+
+    public static float getActiveSurfaceRefractionFoldStrength() {
+        String s = ACTIVE_SURFACE.get();
+        return s != null ? getSurfaceRefractionFoldStrength(s) : getRefractionFoldStrength();
+    }
+
+    /**
+     * Returns true if the active surface has an explicit blur or refraction override stored in prefs.
+     */
+    public static boolean hasActiveSurfaceBlurOverride() {
+        String surface = ACTIVE_SURFACE.get();
+        if (surface == null) return false;
+        SharedPreferences p = prefs;
+        if (p == null) return false;
+        String blurKey = surfaceBlurKey(surface);
+        String refKey = surfaceOpticsKey(surface, SUF_REFRACTION_STRENGTH);
+        String dispKey = surfaceOpticsKey(surface, SUF_REFRACTION_DISPLACEMENT);
+        return (blurKey != null && p.contains(blurKey))
+                || (refKey != null && p.contains(refKey))
+                || (dispKey != null && p.contains(dispKey));
+    }
+
+    private static String surfaceDarkKey(String surface) {
+        if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_DARK_TRANSPARENCY;
+        if (SURFACE_DM.equals(surface)) return KEY_DM_DARK_TRANSPARENCY;
+        if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_DARK_TRANSPARENCY;
+        return null;
+    }
+
+    private static String surfaceLightKey(String surface) {
+        if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_LIGHT_TRANSPARENCY;
+        if (SURFACE_DM.equals(surface)) return KEY_DM_LIGHT_TRANSPARENCY;
+        if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_LIGHT_TRANSPARENCY;
+        return null;
+    }
+
+    private static String surfaceBlurKey(String surface) {
+        if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_BLUR_DP;
+        if (SURFACE_DM.equals(surface)) return KEY_DM_BLUR_DP;
+        if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_BLUR_DP;
+        return null;
     }
 
     public static float getChromaModeFloat() {
@@ -293,6 +555,150 @@ public final class HandyGlassConfig {
                 .commit();
     }
 
+    public static void saveNavBar(
+            Context context,
+            int navBarTransparency,
+            boolean touchLensEnabled,
+            int touchLensSizePercent,
+            float touchLensBlurDp,
+            int touchLensTransparency
+    ) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        p.edit()
+                .putInt(KEY_NAV_BAR_TRANSPARENCY, clampInt(navBarTransparency, 0, 100))
+                .putBoolean(KEY_TOUCH_LENS, touchLensEnabled)
+                .putInt(KEY_TOUCH_LENS_SIZE, clampInt(touchLensSizePercent, 80, 160))
+                .putFloat(KEY_TOUCH_LENS_BLUR_DP, clamp(touchLensBlurDp, 0.0f, 20.0f))
+                .putInt(KEY_TOUCH_LENS_TRANSPARENCY, clampInt(touchLensTransparency, 0, 100))
+                .commit();
+    }
+
+    public static void resetNavBar(Context context) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        p.edit()
+                .remove(KEY_NAV_BAR_TRANSPARENCY)
+                .remove(KEY_TOUCH_LENS)
+                .remove(KEY_TOUCH_LENS_SIZE)
+                .remove(KEY_TOUCH_LENS_BLUR_DP)
+                .remove(KEY_TOUCH_LENS_TRANSPARENCY)
+                .commit();
+    }
+
+    public static void saveSurface(
+            Context context,
+            String surface,
+            int darkTransparency,
+            int lightTransparency,
+            float blurDp,
+            float refractionStrength,
+            float refractionDisplacementDp,
+            float specularIntensity,
+            float ambientResponse,
+            float chromaStrength,
+            boolean chromaFull
+    ) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        String darkKey = surfaceDarkKey(surface);
+        String lightKey = surfaceLightKey(surface);
+        String blurKey = surfaceBlurKey(surface);
+        String refKey = surfaceOpticsKey(surface, SUF_REFRACTION_STRENGTH);
+        String dispKey = surfaceOpticsKey(surface, SUF_REFRACTION_DISPLACEMENT);
+        String specKey = surfaceOpticsKey(surface, SUF_SPECULAR);
+        String ambKey = surfaceOpticsKey(surface, SUF_AMBIENT);
+        String chromaKey = surfaceOpticsKey(surface, SUF_CHROMA);
+        String chromaFullKey = surfaceOpticsKey(surface, SUF_CHROMA_FULL);
+        if (darkKey == null || lightKey == null || blurKey == null || refKey == null) return;
+        p.edit()
+                .putInt(darkKey, clampInt(darkTransparency, 0, 100))
+                .putInt(lightKey, clampInt(lightTransparency, 0, 100))
+                .putFloat(blurKey, clamp(blurDp, 0.0f, 32.0f))
+                .putFloat(refKey, clamp(refractionStrength, 0.0f, 1.0f))
+                .putFloat(dispKey, clamp(refractionDisplacementDp, 0.0f, 100.0f))
+                .putFloat(specKey, clamp(specularIntensity, 0.0f, 1.0f))
+                .putFloat(ambKey, clamp(ambientResponse, 0.0f, 1.0f))
+                .putFloat(chromaKey, clamp(chromaStrength, 0.0f, 1.0f))
+                .putBoolean(chromaFullKey, chromaFull)
+                .commit();
+    }
+
+    public static void resetSurface(Context context, String surface) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        String darkKey = surfaceDarkKey(surface);
+        String lightKey = surfaceLightKey(surface);
+        String blurKey = surfaceBlurKey(surface);
+        String refKey = surfaceOpticsKey(surface, SUF_REFRACTION_STRENGTH);
+        String dispKey = surfaceOpticsKey(surface, SUF_REFRACTION_DISPLACEMENT);
+        String specKey = surfaceOpticsKey(surface, SUF_SPECULAR);
+        String ambKey = surfaceOpticsKey(surface, SUF_AMBIENT);
+        String chromaKey = surfaceOpticsKey(surface, SUF_CHROMA);
+        String chromaFullKey = surfaceOpticsKey(surface, SUF_CHROMA_FULL);
+        if (darkKey == null || lightKey == null || blurKey == null || refKey == null) return;
+        p.edit()
+                .remove(darkKey)
+                .remove(lightKey)
+                .remove(blurKey)
+                .remove(refKey)
+                .remove(dispKey)
+                .remove(specKey)
+                .remove(ambKey)
+                .remove(chromaKey)
+                .remove(chromaFullKey)
+                .commit();
+    }
+
+    public static void saveCommonOptics(
+            Context context,
+            float blurDp,
+            int darkTransparency,
+            int lightTransparency,
+            float refractionStrength,
+            float refractionDisplacementDp,
+            float specularIntensity,
+            float ambientResponse,
+            float chromaStrength,
+            boolean chromaFull
+    ) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        p.edit()
+                .putFloat(KEY_BLUR_DP, clamp(blurDp, 0.0f, 32.0f))
+                .putInt(KEY_DARK_TRANSPARENCY, clampInt(darkTransparency, 0, 100))
+                .putInt(KEY_LIGHT_TRANSPARENCY, clampInt(lightTransparency, 0, 100))
+                .putFloat(KEY_REFRACTION_STRENGTH, clamp(refractionStrength, 0.0f, 1.0f))
+                .putFloat(KEY_REFRACTION_DISPLACEMENT_DP, clamp(refractionDisplacementDp, 0.0f, 100.0f))
+                .putFloat(KEY_SPECULAR_INTENSITY, clamp(specularIntensity, 0.0f, 1.0f))
+                .putFloat(KEY_AMBIENT_RESPONSE, clamp(ambientResponse, 0.0f, 1.0f))
+                .putFloat(KEY_CHROMA_STRENGTH, clamp(chromaStrength, 0.0f, 1.0f))
+                .putBoolean(KEY_CHROMA_FULL, chromaFull)
+                .commit();
+    }
+
+    public static void resetCommonOptics(Context context) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        p.edit()
+                .remove(KEY_BLUR_DP)
+                .remove(KEY_DARK_TRANSPARENCY)
+                .remove(KEY_LIGHT_TRANSPARENCY)
+                .remove(KEY_REFRACTION_STRENGTH)
+                .remove(KEY_REFRACTION_DISPLACEMENT_DP)
+                .remove(KEY_SPECULAR_INTENSITY)
+                .remove(KEY_AMBIENT_RESPONSE)
+                .remove(KEY_CHROMA_STRENGTH)
+                .remove(KEY_CHROMA_FULL)
+                .commit();
+    }
+
     public static void reset(Context context) {
         init(context);
         SharedPreferences p = prefs;
@@ -312,6 +718,15 @@ public final class HandyGlassConfig {
                 .remove(KEY_TOUCH_LENS_SIZE)
                 .remove(KEY_TOUCH_LENS_BLUR_DP)
                 .remove(KEY_TOUCH_LENS_TRANSPARENCY)
+                .remove(KEY_REPLY_DARK_TRANSPARENCY)
+                .remove(KEY_REPLY_LIGHT_TRANSPARENCY)
+                .remove(KEY_REPLY_BLUR_DP)
+                .remove(KEY_DM_DARK_TRANSPARENCY)
+                .remove(KEY_DM_LIGHT_TRANSPARENCY)
+                .remove(KEY_DM_BLUR_DP)
+                .remove(KEY_HEADER_DARK_TRANSPARENCY)
+                .remove(KEY_HEADER_LIGHT_TRANSPARENCY)
+                .remove(KEY_HEADER_BLUR_DP)
                 .commit();
     }
 

@@ -12,6 +12,9 @@ public final class HandyGlassLensBridge {
 
     private static volatile Object clearOpticsPreset;
     private static volatile Object customLensOptics;
+    private static volatile Object replyOptics;
+    private static volatile Object dmOptics;
+    private static volatile Object headerOptics;
 
     private HandyGlassLensBridge() {}
 
@@ -27,13 +30,23 @@ public final class HandyGlassLensBridge {
         return customLensOptics;
     }
 
+    public static void registerSurfaceOptics(String surface, Object optics) {
+        if (HandyGlassConfig.SURFACE_REPLY.equals(surface)) replyOptics = optics;
+        else if (HandyGlassConfig.SURFACE_DM.equals(surface)) dmOptics = optics;
+        else if (HandyGlassConfig.SURFACE_HEADER.equals(surface)) headerOptics = optics;
+    }
+
     /**
-     * Preserves our dedicated touch-lens GlassOptics (with independent blur radius) while still
-     * redirecting all other X glass surfaces to GlassOptics.Clear.
+     * Preserves our dedicated touch-lens and per-surface GlassOptics (with independent blur radius)
+     * while still redirecting all other X glass surfaces to GlassOptics.Clear.
      */
     public static Object resolveOptics(Object current) {
-        Object lens = customLensOptics;
-        if (lens != null && current == lens) return lens;
+        if (current != null && (current == customLensOptics
+                || current == replyOptics
+                || current == dmOptics
+                || current == headerOptics)) {
+            return current;
+        }
         Object clear = clearOpticsPreset;
         return clear != null ? clear : current;
     }

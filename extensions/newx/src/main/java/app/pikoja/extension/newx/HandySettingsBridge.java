@@ -223,38 +223,100 @@ public final class HandySettingsBridge {
         boolean dark = isDarkMode(activity);
 
         ScrollView scroll = new ScrollView(activity);
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(activity, 16);
+        root.setPadding(pad, dp(activity, 12), pad, dp(activity, 8));
+        scroll.addView(root);
+
+        AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(dark))
+                .setTitle("Liquid Glass")
+                .setView(scroll)
+                .setNegativeButton(ja ? "← 戻る" : "← Back", (d, w) -> showTopLevelDialog(activity))
+                .create();
+
+        addCategoryRow(
+                activity, root, dark,
+                ja ? "ナビゲーションバー" : "Navigation bar",
+                ja ? "ナビバー透明度・拡大ガラスレンズ（サイズ・ぼかし・透明度）" : "Nav bar transparency & magnifying touch lens",
+                () -> {
+                    dialog.dismiss();
+                    showNavBarGlassDialog(activity);
+                }
+        );
+
+        addCategoryRow(
+                activity, root, dark,
+                ja ? "返信をポストバー" : "Reply / Quick post bar",
+                ja ? "クイック返信・ポストバーの透明度とぼかし量" : "Transparency & blur for the reply/post bar",
+                () -> {
+                    dialog.dismiss();
+                    showSurfaceGlassDialog(
+                            activity,
+                            HandyGlassConfig.SURFACE_REPLY,
+                            ja ? "返信をポストバー" : "Reply / Quick post bar"
+                    );
+                }
+        );
+
+        addCategoryRow(
+                activity, root, dark,
+                ja ? "DM会話ヘッダー・チャット" : "DM header & chat",
+                ja ? "X Chat / DM ヘッダー・入力欄の透明度とぼかし量" : "Transparency & blur for X Chat / DM header & bar",
+                () -> {
+                    dialog.dismiss();
+                    showSurfaceGlassDialog(
+                            activity,
+                            HandyGlassConfig.SURFACE_DM,
+                            ja ? "DM会話ヘッダー・チャット" : "DM header & chat"
+                    );
+                }
+        );
+
+        addCategoryRow(
+                activity, root, dark,
+                ja ? "ヘッダー・アプリバー帯" : "Header & app bar band",
+                ja ? "フローティングヘッダー・アプリバー帯の透明度とぼかし量" : "Transparency & blur for floating header & app bar band",
+                () -> {
+                    dialog.dismiss();
+                    showSurfaceGlassDialog(
+                            activity,
+                            HandyGlassConfig.SURFACE_HEADER,
+                            ja ? "ヘッダー・アプリバー帯" : "Header & app bar band"
+                    );
+                }
+        );
+
+        addCategoryRow(
+                activity, root, dark,
+                ja ? "共通の光学・質感" : "Common optics & finish",
+                ja ? "全体デフォルト・歪み度・反射度・フレネル・虹色リム" : "Global defaults, refraction, specular, Fresnel & rainbow rim",
+                () -> {
+                    dialog.dismiss();
+                    showCommonOpticsDialog(activity);
+                }
+        );
+
+        dialog.show();
+    }
+
+    private static void showNavBarGlassDialog(Activity activity) {
+        boolean ja = isJapanese();
+        boolean dark = isDarkMode(activity);
+
+        ScrollView scroll = new ScrollView(activity);
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(activity, 18);
         container.setPadding(pad, dp(activity, 12), pad, dp(activity, 12));
         scroll.addView(container);
 
-        // Current values
-        final float[] blurDp = { HandyGlassConfig.getBlurRadiusDp() };
         final int[] navTrans = { HandyGlassConfig.getNavBarTransparency() };
-        final int[] darkTrans = { HandyGlassConfig.getDarkGlassTransparency() };
-        final int[] lightTrans = { HandyGlassConfig.getLightGlassTransparency() };
-        final float[] refraction = { HandyGlassConfig.getRefractionStrength() };
-        final float[] displacement = { HandyGlassConfig.getRefractionDisplacementDp() };
-        final float[] specular = { HandyGlassConfig.getSpecularIntensity() };
-        final float[] ambient = { HandyGlassConfig.getAmbientResponse() };
-        final float[] chroma = { HandyGlassConfig.getChromaStrength() };
-        final boolean[] chromaFull = { HandyGlassConfig.isChromaFull() };
         final boolean[] touchLens = { HandyGlassConfig.isTouchLensEnabled() };
         final int[] lensSize = { HandyGlassConfig.getTouchLensSizePercent() };
         final float[] lensBlur = { HandyGlassConfig.getTouchLensBlurDp() };
         final int[] lensTrans = { HandyGlassConfig.getTouchLensTransparency() };
 
-        // 1. Blur radius (0.00dp .. 20.00dp, step 0.25dp -> 0..80)
-        SliderHandle sBlur = addSlider(
-                activity, container, dark,
-                ja ? "ぼかし量 (Blur)" : "Blur radius",
-                80, Math.round(blurDp[0] * 4f),
-                p -> String.format(Locale.US, "%.2f dp", p / 4f),
-                p -> blurDp[0] = p / 4f
-        );
-
-        // 2. Nav bar transparency (0% .. 100%)
         SliderHandle sNavTrans = addSlider(
                 activity, container, dark,
                 ja ? "ナビバー透明度" : "Navigation bar transparency",
@@ -263,78 +325,6 @@ public final class HandySettingsBridge {
                 p -> navTrans[0] = p
         );
 
-        // 3. Other glass transparency (Dark)
-        SliderHandle sDarkTrans = addSlider(
-                activity, container, dark,
-                ja ? "その他のガラス透明度（ダーク）" : "Other glass transparency (Dark)",
-                100, darkTrans[0],
-                p -> p + "%",
-                p -> darkTrans[0] = p
-        );
-
-        // 4. Other glass transparency (Light)
-        SliderHandle sLightTrans = addSlider(
-                activity, container, dark,
-                ja ? "その他のガラス透明度（ライト）" : "Other glass transparency (Light)",
-                100, lightTrans[0],
-                p -> p + "%",
-                p -> lightTrans[0] = p
-        );
-
-        // 5. Refraction strength (0% .. 100%)
-        SliderHandle sRefraction = addSlider(
-                activity, container, dark,
-                ja ? "歪み度（屈折強度）" : "Refraction strength",
-                100, Math.round(refraction[0] * 100f),
-                p -> p + "%",
-                p -> refraction[0] = p / 100f
-        );
-
-        // 6. Refraction displacement (0dp .. 100dp, mapped safely up to 56dp Clear optical cap)
-        SliderHandle sDisplacement = addSlider(
-                activity, container, dark,
-                ja ? "歪み度（曲がり幅）" : "Refraction displacement",
-                100, Math.round(displacement[0]),
-                p -> p + " dp",
-                p -> displacement[0] = (float) p
-        );
-
-        // 7. Specular rim reflection (0% .. 100%)
-        SliderHandle sSpecular = addSlider(
-                activity, container, dark,
-                ja ? "反射・光沢度（立体リム）" : "Specular rim reflection",
-                100, Math.round(specular[0] * 100f),
-                p -> p + "%",
-                p -> specular[0] = p / 100f
-        );
-
-        // 8. Ambient / Fresnel rim glow (0% .. 100%)
-        SliderHandle sAmbient = addSlider(
-                activity, container, dark,
-                ja ? "縁の発光（フレネル）" : "Fresnel rim glow",
-                100, Math.round(ambient[0] * 100f),
-                p -> p + "%",
-                p -> ambient[0] = p / 100f
-        );
-
-        // 9. Chromatic aberration strength (0% .. 100%)
-        SliderHandle sChroma = addSlider(
-                activity, container, dark,
-                ja ? "虹色の色収差（強度）" : "Rainbow chromatic aberration",
-                100, Math.round(chroma[0] * 100f),
-                p -> p + "%",
-                p -> chroma[0] = p / 100f
-        );
-
-        // 10. Full 7-band rainbow toggle
-        Switch swChromaFull = addSwitchRow(
-                activity, container, dark,
-                ja ? "7色フルスペクトル分光" : "Full 7-band rainbow spectrum",
-                chromaFull[0],
-                checked -> chromaFull[0] = checked
-        );
-
-        // 11. Touch & slide floating magnifying glass lens toggle
         Switch swTouchLens = addSwitchRow(
                 activity, container, dark,
                 ja ? "タッチ・スライド時の拡大ガラスレンズ" : "Touch & slide magnifying glass lens",
@@ -342,7 +332,6 @@ public final class HandySettingsBridge {
                 checked -> touchLens[0] = checked
         );
 
-        // 12. Touch lens size (80% .. 160%, progress 0..80)
         SliderHandle sLensSize = addSlider(
                 activity, container, dark,
                 ja ? "拡大レンズのサイズ" : "Magnifying lens size",
@@ -351,7 +340,6 @@ public final class HandySettingsBridge {
                 p -> lensSize[0] = p + 80
         );
 
-        // 13. Touch lens blur radius (0.00dp .. 20.00dp, step 0.25dp -> 0..80)
         SliderHandle sLensBlur = addSlider(
                 activity, container, dark,
                 ja ? "拡大レンズのぼかし量 (Blur)" : "Magnifying lens blur radius",
@@ -360,7 +348,6 @@ public final class HandySettingsBridge {
                 p -> lensBlur[0] = p / 4f
         );
 
-        // 14. Touch lens transparency (0% .. 100%)
         SliderHandle sLensTrans = addSlider(
                 activity, container, dark,
                 ja ? "拡大レンズの透明度" : "Magnifying lens transparency",
@@ -370,21 +357,12 @@ public final class HandySettingsBridge {
         );
 
         AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(dark))
-                .setTitle("Liquid Glass")
+                .setTitle(ja ? "ナビゲーションバー" : "Navigation bar")
                 .setView(scroll)
                 .setPositiveButton(ja ? "保存して再起動" : "Save & Restart", (d, w) -> {
-                    HandyGlassConfig.save(
+                    HandyGlassConfig.saveNavBar(
                             activity,
-                            blurDp[0],
                             navTrans[0],
-                            darkTrans[0],
-                            lightTrans[0],
-                            refraction[0],
-                            displacement[0],
-                            specular[0],
-                            ambient[0],
-                            chroma[0],
-                            chromaFull[0],
                             touchLens[0],
                             lensSize[0],
                             lensBlur[0],
@@ -393,16 +371,310 @@ public final class HandySettingsBridge {
                     restartApp(activity);
                 })
                 .setNeutralButton(ja ? "初期値に戻す" : "Reset", null)
-                .setNegativeButton(ja ? "← 戻る" : "← Back", (d, w) -> showTopLevelDialog(activity))
+                .setNegativeButton(ja ? "← 戻る" : "← Back", (d, w) -> showLiquidGlassDialog(activity))
                 .create();
 
         dialog.setOnShowListener(di -> {
             View neutralBtn = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
             if (neutralBtn != null) {
                 neutralBtn.setOnClickListener(v -> {
-                    HandyGlassConfig.reset(activity);
-                    blurDp[0] = HandyGlassConfig.getBlurRadiusDp();
+                    HandyGlassConfig.resetNavBar(activity);
                     navTrans[0] = HandyGlassConfig.getNavBarTransparency();
+                    touchLens[0] = HandyGlassConfig.isTouchLensEnabled();
+                    lensSize[0] = HandyGlassConfig.getTouchLensSizePercent();
+                    lensBlur[0] = HandyGlassConfig.getTouchLensBlurDp();
+                    lensTrans[0] = HandyGlassConfig.getTouchLensTransparency();
+
+                    sNavTrans.setProgress(navTrans[0]);
+                    swTouchLens.setChecked(touchLens[0]);
+                    sLensSize.setProgress(lensSize[0] - 80);
+                    sLensBlur.setProgress(Math.round(lensBlur[0] * 4f));
+                    sLensTrans.setProgress(lensTrans[0]);
+
+                    Toast.makeText(
+                            activity,
+                            ja ? "初期値に戻しました。「保存して再起動」で反映されます。" : "Reset to defaults. Tap Save & Restart to apply.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+            }
+        });
+
+        dialog.show();
+    }
+
+    private static void showSurfaceGlassDialog(Activity activity, String surface, String title) {
+        boolean ja = isJapanese();
+        boolean dark = isDarkMode(activity);
+
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(activity, 18);
+        container.setPadding(pad, dp(activity, 12), pad, dp(activity, 12));
+        scroll.addView(container);
+
+        final int[] darkTrans = { HandyGlassConfig.getSurfaceDarkTransparency(surface) };
+        final int[] lightTrans = { HandyGlassConfig.getSurfaceLightTransparency(surface) };
+        final float[] blurDp = { HandyGlassConfig.getSurfaceBlurDp(surface) };
+        final float[] refraction = { HandyGlassConfig.getSurfaceRefractionStrength(surface) };
+        final float[] displacement = { HandyGlassConfig.getSurfaceRefractionDisplacementDp(surface) };
+        final float[] specular = { HandyGlassConfig.getSurfaceSpecularIntensity(surface) };
+        final float[] ambient = { HandyGlassConfig.getSurfaceAmbientResponse(surface) };
+        final float[] chroma = { HandyGlassConfig.getSurfaceChromaStrength(surface) };
+        final boolean[] chromaFull = { HandyGlassConfig.isSurfaceChromaFull(surface) };
+
+        SliderHandle sDarkTrans = addSlider(
+                activity, container, dark,
+                ja ? "透明度（ダーク）" : "Transparency (Dark)",
+                100, darkTrans[0],
+                p -> p + "%",
+                p -> darkTrans[0] = p
+        );
+
+        SliderHandle sLightTrans = addSlider(
+                activity, container, dark,
+                ja ? "透明度（ライト）" : "Transparency (Light)",
+                100, lightTrans[0],
+                p -> p + "%",
+                p -> lightTrans[0] = p
+        );
+
+        SliderHandle sBlur = addSlider(
+                activity, container, dark,
+                ja ? "ぼかし量 (Blur)" : "Blur radius",
+                80, Math.round(blurDp[0] * 4f),
+                p -> String.format(Locale.US, "%.2f dp", p / 4f),
+                p -> blurDp[0] = p / 4f
+        );
+
+        SliderHandle sRefraction = addSlider(
+                activity, container, dark,
+                ja ? "歪み度（屈折強度）" : "Refraction strength",
+                100, Math.round(refraction[0] * 100f),
+                p -> p + "%",
+                p -> refraction[0] = p / 100f
+        );
+
+        SliderHandle sDisplacement = addSlider(
+                activity, container, dark,
+                ja ? "歪み度（曲がり幅）" : "Refraction displacement",
+                100, Math.round(displacement[0]),
+                p -> p + " dp",
+                p -> displacement[0] = (float) p
+        );
+
+        SliderHandle sSpecular = addSlider(
+                activity, container, dark,
+                ja ? "反射・光沢度（立体リム）" : "Specular rim reflection",
+                100, Math.round(specular[0] * 100f),
+                p -> p + "%",
+                p -> specular[0] = p / 100f
+        );
+
+        SliderHandle sAmbient = addSlider(
+                activity, container, dark,
+                ja ? "縁の発光（フレネル）" : "Fresnel rim glow",
+                100, Math.round(ambient[0] * 100f),
+                p -> p + "%",
+                p -> ambient[0] = p / 100f
+        );
+
+        SliderHandle sChroma = addSlider(
+                activity, container, dark,
+                ja ? "虹色の色収差（強度）" : "Rainbow chromatic aberration",
+                100, Math.round(chroma[0] * 100f),
+                p -> p + "%",
+                p -> chroma[0] = p / 100f
+        );
+
+        Switch swChromaFull = addSwitchRow(
+                activity, container, dark,
+                ja ? "7色フルスペクトル分光" : "Full 7-band rainbow spectrum",
+                chromaFull[0],
+                checked -> chromaFull[0] = checked
+        );
+
+        AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(dark))
+                .setTitle(title)
+                .setView(scroll)
+                .setPositiveButton(ja ? "保存して再起動" : "Save & Restart", (d, w) -> {
+                    HandyGlassConfig.saveSurface(
+                            activity,
+                            surface,
+                            darkTrans[0],
+                            lightTrans[0],
+                            blurDp[0],
+                            refraction[0],
+                            displacement[0],
+                            specular[0],
+                            ambient[0],
+                            chroma[0],
+                            chromaFull[0]
+                    );
+                    restartApp(activity);
+                })
+                .setNeutralButton(ja ? "初期値に戻す" : "Reset", null)
+                .setNegativeButton(ja ? "← 戻る" : "← Back", (d, w) -> showLiquidGlassDialog(activity))
+                .create();
+
+        dialog.setOnShowListener(di -> {
+            View neutralBtn = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (neutralBtn != null) {
+                neutralBtn.setOnClickListener(v -> {
+                    HandyGlassConfig.resetSurface(activity, surface);
+                    darkTrans[0] = HandyGlassConfig.getSurfaceDarkTransparency(surface);
+                    lightTrans[0] = HandyGlassConfig.getSurfaceLightTransparency(surface);
+                    blurDp[0] = HandyGlassConfig.getSurfaceBlurDp(surface);
+                    refraction[0] = HandyGlassConfig.getSurfaceRefractionStrength(surface);
+                    displacement[0] = HandyGlassConfig.getSurfaceRefractionDisplacementDp(surface);
+                    specular[0] = HandyGlassConfig.getSurfaceSpecularIntensity(surface);
+                    ambient[0] = HandyGlassConfig.getSurfaceAmbientResponse(surface);
+                    chroma[0] = HandyGlassConfig.getSurfaceChromaStrength(surface);
+                    chromaFull[0] = HandyGlassConfig.isSurfaceChromaFull(surface);
+
+                    sDarkTrans.setProgress(darkTrans[0]);
+                    sLightTrans.setProgress(lightTrans[0]);
+                    sBlur.setProgress(Math.round(blurDp[0] * 4f));
+                    sRefraction.setProgress(Math.round(refraction[0] * 100f));
+                    sDisplacement.setProgress(Math.round(displacement[0]));
+                    sSpecular.setProgress(Math.round(specular[0] * 100f));
+                    sAmbient.setProgress(Math.round(ambient[0] * 100f));
+                    sChroma.setProgress(Math.round(chroma[0] * 100f));
+                    swChromaFull.setChecked(chromaFull[0]);
+
+                    Toast.makeText(
+                            activity,
+                            ja ? "初期値に戻しました。「保存して再起動」で反映されます。" : "Reset to defaults. Tap Save & Restart to apply.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+            }
+        });
+
+        dialog.show();
+    }
+
+    private static void showCommonOpticsDialog(Activity activity) {
+        boolean ja = isJapanese();
+        boolean dark = isDarkMode(activity);
+
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(activity, 18);
+        container.setPadding(pad, dp(activity, 12), pad, dp(activity, 12));
+        scroll.addView(container);
+
+        final float[] blurDp = { HandyGlassConfig.getBlurRadiusDp() };
+        final int[] darkTrans = { HandyGlassConfig.getDarkGlassTransparency() };
+        final int[] lightTrans = { HandyGlassConfig.getLightGlassTransparency() };
+        final float[] refraction = { HandyGlassConfig.getRefractionStrength() };
+        final float[] displacement = { HandyGlassConfig.getRefractionDisplacementDp() };
+        final float[] specular = { HandyGlassConfig.getSpecularIntensity() };
+        final float[] ambient = { HandyGlassConfig.getAmbientResponse() };
+        final float[] chroma = { HandyGlassConfig.getChromaStrength() };
+        final boolean[] chromaFull = { HandyGlassConfig.isChromaFull() };
+
+        SliderHandle sBlur = addSlider(
+                activity, container, dark,
+                ja ? "ぼかし量（全体デフォルト）" : "Blur radius (Global default)",
+                80, Math.round(blurDp[0] * 4f),
+                p -> String.format(Locale.US, "%.2f dp", p / 4f),
+                p -> blurDp[0] = p / 4f
+        );
+
+        SliderHandle sDarkTrans = addSlider(
+                activity, container, dark,
+                ja ? "その他のガラス透明度（ダーク）" : "Other glass transparency (Dark)",
+                100, darkTrans[0],
+                p -> p + "%",
+                p -> darkTrans[0] = p
+        );
+
+        SliderHandle sLightTrans = addSlider(
+                activity, container, dark,
+                ja ? "その他のガラス透明度（ライト）" : "Other glass transparency (Light)",
+                100, lightTrans[0],
+                p -> p + "%",
+                p -> lightTrans[0] = p
+        );
+
+        SliderHandle sRefraction = addSlider(
+                activity, container, dark,
+                ja ? "歪み度（屈折強度）" : "Refraction strength",
+                100, Math.round(refraction[0] * 100f),
+                p -> p + "%",
+                p -> refraction[0] = p / 100f
+        );
+
+        SliderHandle sDisplacement = addSlider(
+                activity, container, dark,
+                ja ? "歪み度（曲がり幅）" : "Refraction displacement",
+                100, Math.round(displacement[0]),
+                p -> p + " dp",
+                p -> displacement[0] = (float) p
+        );
+
+        SliderHandle sSpecular = addSlider(
+                activity, container, dark,
+                ja ? "反射・光沢度（立体リム）" : "Specular rim reflection",
+                100, Math.round(specular[0] * 100f),
+                p -> p + "%",
+                p -> specular[0] = p / 100f
+        );
+
+        SliderHandle sAmbient = addSlider(
+                activity, container, dark,
+                ja ? "縁の発光（フレネル）" : "Fresnel rim glow",
+                100, Math.round(ambient[0] * 100f),
+                p -> p + "%",
+                p -> ambient[0] = p / 100f
+        );
+
+        SliderHandle sChroma = addSlider(
+                activity, container, dark,
+                ja ? "虹色の色収差（強度）" : "Rainbow chromatic aberration",
+                100, Math.round(chroma[0] * 100f),
+                p -> p + "%",
+                p -> chroma[0] = p / 100f
+        );
+
+        Switch swChromaFull = addSwitchRow(
+                activity, container, dark,
+                ja ? "7色フルスペクトル分光" : "Full 7-band rainbow spectrum",
+                chromaFull[0],
+                checked -> chromaFull[0] = checked
+        );
+
+        AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(dark))
+                .setTitle(ja ? "共通の光学・質感" : "Common optics & finish")
+                .setView(scroll)
+                .setPositiveButton(ja ? "保存して再起動" : "Save & Restart", (d, w) -> {
+                    HandyGlassConfig.saveCommonOptics(
+                            activity,
+                            blurDp[0],
+                            darkTrans[0],
+                            lightTrans[0],
+                            refraction[0],
+                            displacement[0],
+                            specular[0],
+                            ambient[0],
+                            chroma[0],
+                            chromaFull[0]
+                    );
+                    restartApp(activity);
+                })
+                .setNeutralButton(ja ? "初期値に戻す" : "Reset", null)
+                .setNegativeButton(ja ? "← 戻る" : "← Back", (d, w) -> showLiquidGlassDialog(activity))
+                .create();
+
+        dialog.setOnShowListener(di -> {
+            View neutralBtn = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (neutralBtn != null) {
+                neutralBtn.setOnClickListener(v -> {
+                    HandyGlassConfig.resetCommonOptics(activity);
+                    blurDp[0] = HandyGlassConfig.getBlurRadiusDp();
                     darkTrans[0] = HandyGlassConfig.getDarkGlassTransparency();
                     lightTrans[0] = HandyGlassConfig.getLightGlassTransparency();
                     refraction[0] = HandyGlassConfig.getRefractionStrength();
@@ -411,13 +683,8 @@ public final class HandySettingsBridge {
                     ambient[0] = HandyGlassConfig.getAmbientResponse();
                     chroma[0] = HandyGlassConfig.getChromaStrength();
                     chromaFull[0] = HandyGlassConfig.isChromaFull();
-                    touchLens[0] = HandyGlassConfig.isTouchLensEnabled();
-                    lensSize[0] = HandyGlassConfig.getTouchLensSizePercent();
-                    lensBlur[0] = HandyGlassConfig.getTouchLensBlurDp();
-                    lensTrans[0] = HandyGlassConfig.getTouchLensTransparency();
 
                     sBlur.setProgress(Math.round(blurDp[0] * 4f));
-                    sNavTrans.setProgress(navTrans[0]);
                     sDarkTrans.setProgress(darkTrans[0]);
                     sLightTrans.setProgress(lightTrans[0]);
                     sRefraction.setProgress(Math.round(refraction[0] * 100f));
@@ -426,10 +693,6 @@ public final class HandySettingsBridge {
                     sAmbient.setProgress(Math.round(ambient[0] * 100f));
                     sChroma.setProgress(Math.round(chroma[0] * 100f));
                     swChromaFull.setChecked(chromaFull[0]);
-                    swTouchLens.setChecked(touchLens[0]);
-                    sLensSize.setProgress(lensSize[0] - 80);
-                    sLensBlur.setProgress(Math.round(lensBlur[0] * 4f));
-                    sLensTrans.setProgress(lensTrans[0]);
 
                     Toast.makeText(
                             activity,
