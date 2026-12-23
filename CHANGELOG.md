@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.7.0...v1.8.0) (2026-12-23)
+
+### ✨ New Features
+
+* add hierarchical per-surface Liquid Glass settings and runtime hooks ([9bc87e4](https://github.com/Himare4092/piko-newx-handy/commit/9bc87e42c174f87fb39f611675192ab07b77649d))
+
 ## [1.7.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 ### ✨ New Features
