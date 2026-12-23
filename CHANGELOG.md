@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/Himare4092/piko-newx-handy/compare/v1.5.2...v1.6.0) (2026-12-23)
+
+### ✨ New Features
+
+* add overflowing Liquid Glass touch/slide lens and live lens settings ([e1c4301](https://github.com/Himare4092/piko-newx-handy/commit/e1c43019ee212cb7c22b91a2938e3453736c4635))
+
 ## [1.5.2](https://github.com/Himare4092/piko-newx-handy/compare/v1.5.1...v1.5.2) (2026-12-22)
 
 ### 🐛 Bug Fixes
