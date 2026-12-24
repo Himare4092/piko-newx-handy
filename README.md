@@ -22,9 +22,9 @@ Piko (NewX) の使い勝手をさらに高めるための補助パッチをま�
 
 1. Morphe Manager の設定で **Expert mode**（エキスパートモード）を有効にします。
 2. パッチソースに以下の両方を追加します。
-   - **Piko**（`NewX` パッチが含まれる `dev` / prerelease 版）
-   - **Piko NewX Handy**（上の **Add to Morphe** ボタン、または GitHub Releases の `.mpp` ファイル）
-3. X（`com.twitter.android`）のオリジナル APKM を選択し、**Piko の `NewX: ...` パッチ** と **Piko NewX Handy のパッチ** の両方にチェックを入れます。
+   - **Piko**
+   - **Piko NewX Handy**
+3. X（`com.twitter.android`）のオリジナル APK を選択し、**Piko の `NewX: ...` パッチ** と **Piko NewX Handy のパッチ** の両方にチェックを入れます。
 4. 複数バンドル使用の確認ダイアログが表示されたらそのまま続行（Proceed anyway）し、パッチ適用後にインストールします。
 
 ### Morphe CLI を使う場合
