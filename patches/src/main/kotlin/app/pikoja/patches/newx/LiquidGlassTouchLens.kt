@@ -43,6 +43,7 @@ internal const val HANDY_LENS_LAYOUT_FN_TYPE = "Lapp/pikoja/extension/newx/Handy
 internal const val HANDY_LENS_PLACE_FN_TYPE = "Lapp/pikoja/extension/newx/HandyLensPlaceFn;"
 internal const val HANDY_LENS_GRAPHICS_FN_TYPE = "Lapp/pikoja/extension/newx/HandyLensGraphicsFn;"
 internal const val HANDY_LENS_STYLE_FN_TYPE = "Lapp/pikoja/extension/newx/HandyLensStyleFn;"
+internal const val HANDY_SURFACE_STYLE_FN_TYPE = "Lapp/pikoja/extension/newx/HandySurfaceStyleFn;"
 
 private const val HANDY_RENDER_TOUCH_LENS_NAME = "handyRenderTouchLens"
 private const val HANDY_BUILD_LENS_STYLES_NAME = "handyBuildLensStyles"
@@ -88,6 +89,18 @@ internal data class TouchLensRefs(
     val glassStyleScopeType: String,
     val glassStyleScopeValuesField: FieldReference,
     val glassStyleValuesOpticsField: FieldReference,
+    val glassStyleValuesChromaModeField: FieldReference,
+    val glassStyleValuesContentNormalBlendField: FieldReference,
+    val glassStyleValuesSpecularExponentField: FieldReference,
+    val glassStyleValuesFresnelExponentField: FieldReference,
+    val scopeSetTintRef: MethodReference,
+    val scopeSetSpecularRef: MethodReference,
+    val scopeSetAmbientRef: MethodReference,
+    val scopeSetChromaRef: MethodReference,
+    val scopeSetContrastRef: MethodReference,
+    val scopeSetChromaMultRef: MethodReference,
+    val chromaModeFullField: FieldReference,
+    val chromaModeSimpleField: FieldReference,
     // Glass N0 & Rim & Draw
     val circleShapeField: FieldReference,
     val dropShadowField: FieldReference,
@@ -279,6 +292,57 @@ internal fun discoverTouchLensRefs(
     } ?: return missing("glassStyleScopeClass")
     val glassStyleScopeValuesField = glassStyleScopeClass.instanceFields.first()
         .let { ImmutableFieldReference(glassStyleScopeClass.type, it.name, it.type) }
+
+    // Discover GlassStyleScope (j2) setters by their validation string markers
+    var scopeSetTintRef: MethodReference? = null
+    var scopeSetSpecularRef: MethodReference? = null
+    var scopeSetAmbientRef: MethodReference? = null
+    var scopeSetChromaRef: MethodReference? = null
+    var scopeSetContrastRef: MethodReference? = null
+    var scopeSetChromaMultRef: MethodReference? = null
+    for (m in glassStyleScopeClass.methods) {
+        val mRef = ImmutableMethodReference(glassStyleScopeClass.type, m.name, m.parameterTypes.map { it.toString() }, m.returnType)
+        if (m.parameterTypes == listOf("J") && m.returnType == "V" && methodContainsString(m, "tint must be specified")) {
+            scopeSetTintRef = mRef
+        }
+        if (m.parameterTypes == listOf("F") && m.returnType == "V") {
+            when {
+                methodContainsString(m, "specularIntensity") -> scopeSetSpecularRef = mRef
+                methodContainsString(m, "ambientResponse") -> scopeSetAmbientRef = mRef
+                methodContainsString(m, "chromaticAberrationStrength") -> scopeSetChromaRef = mRef
+                methodContainsString(m, "contrast") -> scopeSetContrastRef = mRef
+                methodContainsString(m, "chromaMultiplier") -> scopeSetChromaMultRef = mRef
+            }
+        }
+    }
+    if (scopeSetTintRef == null || scopeSetSpecularRef == null || scopeSetAmbientRef == null ||
+        scopeSetChromaRef == null || scopeSetContrastRef == null || scopeSetChromaMultRef == null
+    ) {
+        return missing("scopeSetters tint=$scopeSetTintRef spec=$scopeSetSpecularRef amb=$scopeSetAmbientRef chroma=$scopeSetChromaRef")
+    }
+
+    // Discover ChromaticAberrationMode enum (Full / Simple) and its field on GlassStyleValues (k2)
+    val chromaModeClass = hazeClasses.firstOrNull { cd ->
+        cd.type.startsWith(HAZE_GLASS_SCOPE) &&
+            cd.staticFields.any { it.name == "Full" && it.type == cd.type } &&
+            cd.staticFields.any { it.name == "Simple" && it.type == cd.type }
+    } ?: return missing("chromaModeClass")
+    val glassStyleValuesChromaModeField = glassStyleValuesClass.instanceFields
+        .firstOrNull { it.type == chromaModeClass.type }
+        ?.let { ImmutableFieldReference(glassStyleValuesClass.type, it.name, it.type) }
+        ?: return missing("glassStyleValuesChromaModeField")
+    val chromaModeFullField = ImmutableFieldReference(chromaModeClass.type, "Full", chromaModeClass.type)
+    val chromaModeSimpleField = ImmutableFieldReference(chromaModeClass.type, "Simple", chromaModeClass.type)
+
+    // Discover the last 3 float fields of GlassStyleValues (k2): contentNormalBlend (p), specularExponent (q), fresnelExponent (r)
+    val k2FloatFields = glassStyleValuesClass.instanceFields.filter { it.type == "F" }.toList()
+    if (k2FloatFields.size < 3) return missing("k2FloatFields(${k2FloatFields.size})")
+    val glassStyleValuesContentNormalBlendField = k2FloatFields[k2FloatFields.size - 3]
+        .let { ImmutableFieldReference(glassStyleValuesClass.type, it.name, "F") }
+    val glassStyleValuesSpecularExponentField = k2FloatFields[k2FloatFields.size - 2]
+        .let { ImmutableFieldReference(glassStyleValuesClass.type, it.name, "F") }
+    val glassStyleValuesFresnelExponentField = k2FloatFields[k2FloatFields.size - 1]
+        .let { ImmutableFieldReference(glassStyleValuesClass.type, it.name, "F") }
 
     // From n0->c: dropShadowModifier, clipModifier, hazeGlassModifier, glassRimModifier,
     // hazePerfConfigRef, hazeSourceSelectionAllField, hazeInputFactoryRef, composerStartReplaceGroupRef
@@ -867,6 +931,18 @@ internal fun discoverTouchLensRefs(
         glassStyleScopeType = glassStyleScopeClass.type,
         glassStyleScopeValuesField = glassStyleScopeValuesField,
         glassStyleValuesOpticsField = glassStyleValuesOpticsField,
+        glassStyleValuesChromaModeField = glassStyleValuesChromaModeField,
+        glassStyleValuesContentNormalBlendField = glassStyleValuesContentNormalBlendField,
+        glassStyleValuesSpecularExponentField = glassStyleValuesSpecularExponentField,
+        glassStyleValuesFresnelExponentField = glassStyleValuesFresnelExponentField,
+        scopeSetTintRef = scopeSetTintRef,
+        scopeSetSpecularRef = scopeSetSpecularRef,
+        scopeSetAmbientRef = scopeSetAmbientRef,
+        scopeSetChromaRef = scopeSetChromaRef,
+        scopeSetContrastRef = scopeSetContrastRef,
+        scopeSetChromaMultRef = scopeSetChromaMultRef,
+        chromaModeFullField = chromaModeFullField,
+        chromaModeSimpleField = chromaModeSimpleField,
         circleShapeField = circleShapeField,
         dropShadowField = dropShadowField,
         dropShadowModifierRef = dropShadowModifierRef,
@@ -946,18 +1022,72 @@ internal fun installTouchLensOverlay(
 }
 
 private fun wireHandyLensStyleFn(refs: TouchLensRefs, targetClass: MutableClass) {
-    // 5 registers: locals v0..v2, p0=v3 (this), p1=v4 (GlassStyleScope j2)
-    val b = MethodImplementationBuilder(5)
-    val p0 = 3
-    val p1 = 4
+    // 6 registers: locals v0..v3, p0=v4 (this), p1=v5 (GlassStyleScope j2)
+    val b = MethodImplementationBuilder(6)
+    val p0 = 4
+    val p1 = 5
     val lensOpticsField = ImmutableFieldReference(HANDY_LENS_STYLE_FN_TYPE, "lensOptics", "Ljava/lang/Object;")
     val unitInstance = ImmutableFieldReference("Lkotlin/Unit;", "a", "Lkotlin/Unit;")
+    val getSpecular = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getSpecularIntensity", emptyList(), "F")
+    val getAmbient = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getAmbientResponse", emptyList(), "F")
+    val getChroma = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getChromaStrength", emptyList(), "F")
+    val getContrast = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getContrast", emptyList(), "F")
+    val getChromaMult = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getChromaMultiplier", emptyList(), "F")
+    val getContentNormalBlend = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getContentNormalBlend", emptyList(), "F")
+    val getSpecularExp = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getSpecularExponent", emptyList(), "F")
+    val getFresnelExp = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "getFresnelExponent", emptyList(), "F")
+    val isChromaFull = ImmutableMethodReference(HANDY_GLASS_CONFIG_TYPE, "isChromaFull", emptyList(), "Z")
 
     b.addInstruction(BuilderInstruction21c(Opcode.CHECK_CAST, p1, ImmutableTypeReference(refs.glassStyleScopeType)))
     b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 0, p1, refs.glassStyleScopeValuesField))
     b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 1, p0, lensOpticsField))
     b.addInstruction(BuilderInstruction21c(Opcode.CHECK_CAST, 1, ImmutableTypeReference(refs.glassOpticsType)))
     b.addInstruction(BuilderInstruction22c(Opcode.IPUT_OBJECT, 1, 0, refs.glassStyleValuesOpticsField))
+
+    // Also apply specular, Fresnel, contrast, and 7-band rainbow to the touch lens
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getSpecular))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, p1, 1, 0, 0, 0, refs.scopeSetSpecularRef))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getAmbient))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, p1, 1, 0, 0, 0, refs.scopeSetAmbientRef))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getChroma))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, p1, 1, 0, 0, 0, refs.scopeSetChromaRef))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getContrast))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, p1, 1, 0, 0, 0, refs.scopeSetContrastRef))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getChromaMult))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_VIRTUAL, 2, p1, 1, 0, 0, 0, refs.scopeSetChromaMultRef))
+
+    // Restore contentNormalBlend (k2.p), specularExponent (k2.q), fresnelExponent (k2.r)
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getContentNormalBlend))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction22c(Opcode.IPUT, 1, 0, refs.glassStyleValuesContentNormalBlendField))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getSpecularExp))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction22c(Opcode.IPUT, 1, 0, refs.glassStyleValuesSpecularExponentField))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, getFresnelExp))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction22c(Opcode.IPUT, 1, 0, refs.glassStyleValuesFresnelExponentField))
+
+    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, isChromaFull))
+    b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+    b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("simple_mode")))
+    b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 2, refs.chromaModeFullField))
+    b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 2, b.getLabel("set_mode")))
+    b.addLabel("simple_mode")
+    b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 2, refs.chromaModeSimpleField))
+    b.addLabel("set_mode")
+    b.addInstruction(BuilderInstruction22c(Opcode.IPUT_OBJECT, 2, 0, refs.glassStyleValuesChromaModeField))
+
     b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 0, unitInstance))
     b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
 

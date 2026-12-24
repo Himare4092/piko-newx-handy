@@ -485,11 +485,15 @@ class LiquidGlassNavBarPatchTest {
         patchedClasses[HANDY_LENS_LAYOUT_FN_TYPE] = layoutFnMut
         patchedClasses[HANDY_LENS_STYLE_FN_TYPE] = styleFnMut
 
-        val applySurfaceBlurRef = addHandyApplySurfaceBlurMethod(touchLensRefs, glassBarMutClass)
+        val surfaceStyleFnMut = stubFnClass(HANDY_SURFACE_STYLE_FN_TYPE, "Lkotlin/jvm/functions/Function1;")
+        wireHandySurfaceStyleFn(touchLensRefs, surfaceStyleFnMut)
+        patchedClasses[HANDY_SURFACE_STYLE_FN_TYPE] = surfaceStyleFnMut
+
+        val applySurfaceStyleRef = addHandyApplySurfaceStyleMethod(touchLensRefs, glassBarMutClass)
         val n0Type = touchLensRefs.transparentStyleFactoryRef.definingClass
         val n0Cd = assertNotNull(allClassesByType[n0Type], "Expected n0 glass class $n0Type")
         assertTrue(
-            patchN0CSurfaceHooks(mutableOf(n0Cd), applySurfaceBlurRef, touchLensRefs.glassStyleType),
+            patchN0CSurfaceHooks(mutableOf(n0Cd), applySurfaceStyleRef, touchLensRefs.glassStyleType),
             "Expected patchN0CSurfaceHooks to succeed on $n0Type",
         )
         var surfaceHooksWrapped = 0
@@ -507,7 +511,12 @@ class LiquidGlassNavBarPatchTest {
                 surfaceHooksWrapped += wrapN0CallsWithSurface(m, n0Type, surface)
             }
         }
-        assertTrue(surfaceHooksWrapped >= 1, "Expected >= 1 per-surface n0 glass call wrapped, got $surfaceHooksWrapped")
+        assertTrue(surfaceHooksWrapped >= 10, "Expected >= 10 per-surface n0 glass calls wrapped (all sites), got $surfaceHooksWrapped")
+        val glassSCd = assertNotNull(allClassesByType["Lcom/x/ui/common/glass/s;"], "Expected glass/s Home top bar class")
+        assertTrue(
+            patchHomeTopBarSurfaceHook(mutableOf(glassSCd), applySurfaceStyleRef, touchLensRefs.glassStyleType),
+            "Expected patchHomeTopBarSurfaceHook to succeed on glass/s->m",
+        )
 
         // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.
         val pool = DexPool(Opcodes.getDefault())

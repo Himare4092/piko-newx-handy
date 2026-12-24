@@ -12,9 +12,8 @@ public final class HandyGlassLensBridge {
 
     private static volatile Object clearOpticsPreset;
     private static volatile Object customLensOptics;
-    private static volatile Object replyOptics;
-    private static volatile Object dmOptics;
-    private static volatile Object headerOptics;
+    private static final Object[] SURFACE_OPTICS_RING = new Object[32];
+    private static int surfaceOpticsCursor = 0;
 
     private HandyGlassLensBridge() {}
 
@@ -30,22 +29,22 @@ public final class HandyGlassLensBridge {
         return customLensOptics;
     }
 
-    public static void registerSurfaceOptics(String surface, Object optics) {
-        if (HandyGlassConfig.SURFACE_REPLY.equals(surface)) replyOptics = optics;
-        else if (HandyGlassConfig.SURFACE_DM.equals(surface)) dmOptics = optics;
-        else if (HandyGlassConfig.SURFACE_HEADER.equals(surface)) headerOptics = optics;
+    public static synchronized void registerSurfaceOptics(String surface, Object optics) {
+        if (optics == null) return;
+        SURFACE_OPTICS_RING[surfaceOpticsCursor] = optics;
+        surfaceOpticsCursor = (surfaceOpticsCursor + 1) % SURFACE_OPTICS_RING.length;
     }
 
     /**
-     * Preserves our dedicated touch-lens and per-surface GlassOptics (with independent blur radius)
-     * while still redirecting all other X glass surfaces to GlassOptics.Clear.
+     * Preserves our dedicated touch-lens and per-surface GlassOptics (with independent blur/refraction)
+     * across multiple simultaneous glass pills on screen, while redirecting unhooked X surfaces to Clear.
      */
     public static Object resolveOptics(Object current) {
-        if (current != null && (current == customLensOptics
-                || current == replyOptics
-                || current == dmOptics
-                || current == headerOptics)) {
-            return current;
+        if (current != null) {
+            if (current == customLensOptics) return current;
+            for (int i = 0; i < SURFACE_OPTICS_RING.length; i++) {
+                if (SURFACE_OPTICS_RING[i] == current) return current;
+            }
         }
         Object clear = clearOpticsPreset;
         return clear != null ? clear : current;
@@ -54,14 +53,15 @@ public final class HandyGlassLensBridge {
     /**
      * Packs a Compose Color (ULong in high 32 bits) for the lens Layer A tint based on the user's
      * touch lens transparency (100% = fully clear 0L, 0% = opaque dark/light glass tint).
+     * Note: `XdsTheme.a` is `isLight` (`true` = Light mode, `false` = Dark mode).
      */
-    public static long computeLensTintColor(boolean isDark) {
+    public static long computeLensTintColor(boolean isLight) {
         int transparency = HandyGlassConfig.getTouchLensTransparency();
         if (transparency >= 100) return 0L;
         int alpha = Math.round(((100 - transparency) / 100.0f) * 255.0f);
         if (alpha <= 0) return 0L;
         if (alpha > 255) alpha = 255;
-        int rgb = isDark ? 0x000000 : 0xFFFFFF;
+        int rgb = isLight ? 0xFFFFFF : 0x000000;
         int argb = (alpha << 24) | rgb;
         return ((long) argb) << 32;
     }

@@ -40,6 +40,10 @@ public final class HandyGlassConfig {
     private static final String KEY_HEADER_LIGHT_TRANSPARENCY = "lg_header_light_transparency";
     private static final String KEY_HEADER_BLUR_DP = "lg_header_blur_dp";
 
+    private static final String KEY_HOME_HEADER_DARK_TRANSPARENCY = "lg_home_header_dark_transparency";
+    private static final String KEY_HOME_HEADER_LIGHT_TRANSPARENCY = "lg_home_header_light_transparency";
+    private static final String KEY_HOME_HEADER_BLUR_DP = "lg_home_header_blur_dp";
+
     // Per-surface optical overrides (refraction, specular, Fresnel, rainbow chromatic aberration)
     private static final String SUF_REFRACTION_STRENGTH = "_refraction_strength";
     private static final String SUF_REFRACTION_DISPLACEMENT = "_refraction_displacement_dp";
@@ -48,11 +52,34 @@ public final class HandyGlassConfig {
     private static final String SUF_CHROMA = "_chroma_strength";
     private static final String SUF_CHROMA_FULL = "_chroma_full";
 
+    public static final String SURFACE_NAVBAR = "navbar";
     public static final String SURFACE_REPLY = "reply";
     public static final String SURFACE_DM = "dm";
     public static final String SURFACE_HEADER = "header";
+    public static final String SURFACE_HOME_HEADER = "home_header";
+    public static final String SURFACE_OTHER = "other";
 
     private static final ThreadLocal<String> ACTIVE_SURFACE = new ThreadLocal<>();
+
+    public static void pushNavBar() {
+        ACTIVE_SURFACE.set(SURFACE_NAVBAR);
+    }
+
+    public static void pushReply() {
+        ACTIVE_SURFACE.set(SURFACE_REPLY);
+    }
+
+    public static void pushDm() {
+        ACTIVE_SURFACE.set(SURFACE_DM);
+    }
+
+    public static void pushHeader() {
+        ACTIVE_SURFACE.set(SURFACE_HEADER);
+    }
+
+    public static void pushHomeHeader() {
+        ACTIVE_SURFACE.set(SURFACE_HOME_HEADER);
+    }
 
     public static void pushSurface(String surface) {
         ACTIVE_SURFACE.set(surface);
@@ -63,7 +90,39 @@ public final class HandyGlassConfig {
     }
 
     public static String getActiveSurface() {
-        return ACTIVE_SURFACE.get();
+        String s = ACTIVE_SURFACE.get();
+        return s != null ? s : SURFACE_OTHER;
+    }
+
+    /**
+     * Packs a Compose Color (ULong in high 32 bits) for the given surface's dark/light tint alpha.
+     * Note: X's `XdsTheme.a` (`v8` in `n0->c`) is `isLight` (`true` = Light mode, `false` = Dark mode).
+     */
+    public static long getSurfaceTintColor(String surface, boolean isLight) {
+        int transparency;
+        if (SURFACE_NAVBAR.equals(surface)) {
+            transparency = getNavBarTransparency();
+        } else {
+            transparency = isLight ? getSurfaceLightTransparency(surface) : getSurfaceDarkTransparency(surface);
+        }
+        int alpha = Math.round(((100 - transparency) / 100.0f) * 255.0f);
+        if (alpha < 0) alpha = 0;
+        if (alpha > 255) alpha = 255;
+        int rgb = isLight ? 0xFFFFFF : 0x000000;
+        int argb = (alpha << 24) | rgb;
+        return ((long) argb) << 32;
+    }
+
+    public static float getSurfaceContrast(String surface) {
+        return getSurfaceRefractionStrength(surface) > 0.25f ? 0.10f : 0.0f;
+    }
+
+    public static float getSurfaceChromaMultiplier(String surface) {
+        return 1.0f + getSurfaceChromaStrength(surface) * 0.24f;
+    }
+
+    public static float getSurfaceContentNormalBlend(String surface) {
+        return clamp(getSurfaceSpecularIntensity(surface) * 0.20f, 0.0f, 1.0f);
     }
 
     /**
@@ -320,6 +379,7 @@ public final class HandyGlassConfig {
     }
 
     public static float getSurfaceBlurDp(String surface) {
+        if (SURFACE_NAVBAR.equals(surface)) return getBlurRadiusDp();
         SharedPreferences p = prefs;
         float fallback = getBlurRadiusDp();
         if (p == null) return fallback;
@@ -428,7 +488,10 @@ public final class HandyGlassConfig {
     }
 
     private static String surfaceOpticsKey(String surface, String suffix) {
-        if (SURFACE_REPLY.equals(surface) || SURFACE_DM.equals(surface) || SURFACE_HEADER.equals(surface)) {
+        if (SURFACE_REPLY.equals(surface)
+                || SURFACE_DM.equals(surface)
+                || SURFACE_HEADER.equals(surface)
+                || SURFACE_HOME_HEADER.equals(surface)) {
             return "lg_" + surface + suffix;
         }
         return null;
@@ -474,6 +537,7 @@ public final class HandyGlassConfig {
         if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_DARK_TRANSPARENCY;
         if (SURFACE_DM.equals(surface)) return KEY_DM_DARK_TRANSPARENCY;
         if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_DARK_TRANSPARENCY;
+        if (SURFACE_HOME_HEADER.equals(surface)) return KEY_HOME_HEADER_DARK_TRANSPARENCY;
         return null;
     }
 
@@ -481,6 +545,7 @@ public final class HandyGlassConfig {
         if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_LIGHT_TRANSPARENCY;
         if (SURFACE_DM.equals(surface)) return KEY_DM_LIGHT_TRANSPARENCY;
         if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_LIGHT_TRANSPARENCY;
+        if (SURFACE_HOME_HEADER.equals(surface)) return KEY_HOME_HEADER_LIGHT_TRANSPARENCY;
         return null;
     }
 
@@ -488,6 +553,7 @@ public final class HandyGlassConfig {
         if (SURFACE_REPLY.equals(surface)) return KEY_REPLY_BLUR_DP;
         if (SURFACE_DM.equals(surface)) return KEY_DM_BLUR_DP;
         if (SURFACE_HEADER.equals(surface)) return KEY_HEADER_BLUR_DP;
+        if (SURFACE_HOME_HEADER.equals(surface)) return KEY_HOME_HEADER_BLUR_DP;
         return null;
     }
 
@@ -575,12 +641,53 @@ public final class HandyGlassConfig {
                 .commit();
     }
 
+    public static void saveNavBarFull(
+            Context context,
+            int navBarTransparency,
+            float blurDp,
+            float refractionStrength,
+            float refractionDisplacementDp,
+            float specularIntensity,
+            float ambientResponse,
+            float chromaStrength,
+            boolean chromaFull,
+            boolean touchLensEnabled,
+            int touchLensSizePercent,
+            float touchLensBlurDp,
+            int touchLensTransparency
+    ) {
+        init(context);
+        SharedPreferences p = prefs;
+        if (p == null) return;
+        p.edit()
+                .putInt(KEY_NAV_BAR_TRANSPARENCY, clampInt(navBarTransparency, 0, 100))
+                .putFloat(KEY_BLUR_DP, clamp(blurDp, 0.0f, 32.0f))
+                .putFloat(KEY_REFRACTION_STRENGTH, clamp(refractionStrength, 0.0f, 1.0f))
+                .putFloat(KEY_REFRACTION_DISPLACEMENT_DP, clamp(refractionDisplacementDp, 0.0f, 100.0f))
+                .putFloat(KEY_SPECULAR_INTENSITY, clamp(specularIntensity, 0.0f, 1.0f))
+                .putFloat(KEY_AMBIENT_RESPONSE, clamp(ambientResponse, 0.0f, 1.0f))
+                .putFloat(KEY_CHROMA_STRENGTH, clamp(chromaStrength, 0.0f, 1.0f))
+                .putBoolean(KEY_CHROMA_FULL, chromaFull)
+                .putBoolean(KEY_TOUCH_LENS, touchLensEnabled)
+                .putInt(KEY_TOUCH_LENS_SIZE, clampInt(touchLensSizePercent, 80, 160))
+                .putFloat(KEY_TOUCH_LENS_BLUR_DP, clamp(touchLensBlurDp, 0.0f, 20.0f))
+                .putInt(KEY_TOUCH_LENS_TRANSPARENCY, clampInt(touchLensTransparency, 0, 100))
+                .commit();
+    }
+
     public static void resetNavBar(Context context) {
         init(context);
         SharedPreferences p = prefs;
         if (p == null) return;
         p.edit()
                 .remove(KEY_NAV_BAR_TRANSPARENCY)
+                .remove(KEY_BLUR_DP)
+                .remove(KEY_REFRACTION_STRENGTH)
+                .remove(KEY_REFRACTION_DISPLACEMENT_DP)
+                .remove(KEY_SPECULAR_INTENSITY)
+                .remove(KEY_AMBIENT_RESPONSE)
+                .remove(KEY_CHROMA_STRENGTH)
+                .remove(KEY_CHROMA_FULL)
                 .remove(KEY_TOUCH_LENS)
                 .remove(KEY_TOUCH_LENS_SIZE)
                 .remove(KEY_TOUCH_LENS_BLUR_DP)

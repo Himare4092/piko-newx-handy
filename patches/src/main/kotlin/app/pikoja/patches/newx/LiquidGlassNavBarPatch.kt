@@ -242,6 +242,20 @@ val liquidGlassNavBarPatch = patch(
 
                 surfaceKeyForCallerType(type) != null -> {
                     surfaceCallerClasses.add(classDef to surfaceKeyForCallerType(type)!!)
+                    if (type.startsWith(GLASS_UI_SCOPE)) {
+                        findGlassBottomBarExpansionCheck(classDef)?.let { key ->
+                            expansionCheckTargets.add(classDef to key)
+                        }
+                        for (method in classDef.methods) {
+                            val key = methodKey(method)
+                            if (methodContainsSamsungLiftCheck(method)) {
+                                samsungLiftInPlaceTargets.add(classDef to key)
+                            }
+                            if (methodContainsString(method, GLASS_BOTTOM_BAR_PRESS_MARKER)) {
+                                bottomBarVariantTargets.add(classDef to key)
+                            }
+                        }
+                    }
                 }
 
                 type.startsWith(GLASS_UI_SCOPE) -> {
@@ -341,7 +355,10 @@ val liquidGlassNavBarPatch = patch(
             val placeFnCd = classDefByOrNull(HANDY_LENS_PLACE_FN_TYPE)
             val layoutFnCd = classDefByOrNull(HANDY_LENS_LAYOUT_FN_TYPE)
             val styleFnCd = classDefByOrNull(HANDY_LENS_STYLE_FN_TYPE)
-            if (touchLensPatched == 0 && graphicsFnCd != null && placeFnCd != null && layoutFnCd != null && styleFnCd != null) {
+            val surfaceStyleFnCd = classDefByOrNull(HANDY_SURFACE_STYLE_FN_TYPE)
+            if (touchLensPatched == 0 && graphicsFnCd != null && placeFnCd != null &&
+                layoutFnCd != null && styleFnCd != null && surfaceStyleFnCd != null
+            ) {
                 val lensRefs = discoverTouchLensRefs(
                     glassBottomBarClass = classDef,
                     glassBottomBarMethod = method,
@@ -359,16 +376,22 @@ val liquidGlassNavBarPatch = patch(
                     )
                 ) {
                     touchLensPatched++
-                    val applySurfaceBlurRef = addHandyApplySurfaceBlurMethod(lensRefs, mutClass)
+                    wireHandySurfaceStyleFn(lensRefs, mutableClassDefBy(surfaceStyleFnCd))
+                    val applySurfaceStyleRef = addHandyApplySurfaceStyleMethod(lensRefs, mutClass)
                     val n0Type = lensRefs.transparentStyleFactoryRef.definingClass
                     classDefByOrNull(n0Type)?.let { n0Cd ->
-                        if (patchN0CSurfaceHooks(mutableClassDefBy(n0Cd), applySurfaceBlurRef, lensRefs.glassStyleType)) {
+                        if (patchN0CSurfaceHooks(mutableClassDefBy(n0Cd), applySurfaceStyleRef, lensRefs.glassStyleType)) {
                             for ((callerCd, surface) in surfaceCallerClasses) {
                                 val callerMut = mutableClassDefBy(callerCd)
                                 for (m in callerMut.methods) {
                                     perSurfaceHooksPatched += wrapN0CallsWithSurface(m, n0Type, surface)
                                 }
                             }
+                        }
+                    }
+                    classDefByOrNull("Lcom/x/ui/common/glass/s;")?.let { glassSCd ->
+                        if (patchHomeTopBarSurfaceHook(mutableClassDefBy(glassSCd), applySurfaceStyleRef, lensRefs.glassStyleType)) {
+                            perSurfaceHooksPatched++
                         }
                     }
                 }
@@ -424,12 +447,10 @@ val liquidGlassNavBarPatch = patch(
             throw PatchException("Could not redirect GlassOptics resolution to GlassOptics.Clear.")
         }
 
-        val styleCd = resolvedStyleClass
-            ?: throw PatchException("Could not find ResolvedGlassStyle class in $HAZE_GLASS_SCOPE.")
-        styleFieldsBoosted += patchEnhancedResolvedGlassStyle(mutableClassDefBy(styleCd))
-        if (styleFieldsBoosted == 0) {
-            throw PatchException("Could not patch ResolvedGlassStyle optical/chromatic fields.")
-        }
+        // Per-surface optical/specular/rainbow properties are now written directly onto GlassStyleValues
+        // by HandySurfaceStyleFn & HandyLensStyleFn (instead of globally overwriting ResolvedGlassStyle),
+        // so each surface (NavBar, Reply bar, DM header, Header/App bar) renders independently!
+        styleFieldsBoosted = perSurfaceHooksPatched
 
         val resolvedOpticsCd = resolvedOpticsClass
             ?: throw PatchException("Could not find ResolvedGlassOptics class in $HAZE_GLASS_SCOPE.")
