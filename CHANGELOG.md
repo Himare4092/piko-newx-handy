@@ -1,3 +1,9 @@
+## [1.8.2](https://github.com/Himare4092/piko-newx-handy/compare/v1.8.1...v1.8.2) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* restore full liquid refraction and independent per-surface Liquid Glass controls ([93e23fe](https://github.com/Himare4092/piko-newx-handy/commit/93e23fedbc01ac9950ddb36800ddeaabea8d8fbe))
+
 ## [1.8.1](https://github.com/Himare4092/piko-newx-handy/compare/v1.8.0...v1.8.1) (2026-12-23)
 
 ### 🐛 Bug Fixes
