@@ -1,6 +1,6 @@
 ## [1.8.3](https://github.com/Himare4092/piko-newx-handy/compare/v1.8.2...v1.8.3) (2026-12-29)
 
-### 🐛 Bug Fixes
+### 🚀 Updated App Support
 
 * support NewX v12.54.3-prod.01 across all Piko NewX Handy patches ([977864e](https://github.com/Himare4092/piko-newx-handy/commit/977864ee9b1f20e2881b342ca49386e645a51f76))
 
