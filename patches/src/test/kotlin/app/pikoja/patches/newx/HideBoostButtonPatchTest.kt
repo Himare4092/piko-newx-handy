@@ -74,9 +74,17 @@ class HideBoostButtonPatchTest {
     @Test
     fun `Boost button eligibility target matches uniquely and patches cleanly on local NewX APKM when present`() {
         val apkmDir = File("../../apkm")
-        val apkmFile = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }?.firstOrNull()
+        val apkmFiles = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }
+            ?.sortedBy { it.name }
             ?: return // Skip when no local APKM is available (e.g. CI).
+        if (apkmFiles.isEmpty()) return
 
+        for (apkmFile in apkmFiles) {
+            verifyBoostButtonOnApkm(apkmFile)
+        }
+    }
+
+    private fun verifyBoostButtonOnApkm(apkmFile: File) {
         val baseApkBytes = ZipFile(apkmFile).use { zip ->
             zip.getInputStream(zip.getEntry("base.apk")).readAllBytes()
         }

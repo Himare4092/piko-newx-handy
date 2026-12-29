@@ -188,7 +188,8 @@ val liquidGlassNavBarPatch = patch(
         val samsungLiftInPlaceTargets = mutableListOf<Pair<ClassDef, String>>()
         val hazeAllClasses = mutableListOf<ClassDef>()
         val hazeGlassClasses = mutableListOf<ClassDef>()
-        val surfaceCallerClasses = mutableListOf<Pair<ClassDef, String>>()
+        val surfaceCandidateClasses = mutableListOf<ClassDef>()
+        val glassUiClasses = mutableListOf<ClassDef>()
         var glassOpticsClass: ClassDef? = null
         var resolvedOpticsClass: ClassDef? = null
         var resolvedStyleClass: ClassDef? = null
@@ -240,25 +241,13 @@ val liquidGlassNavBarPatch = patch(
                     }
                 }
 
-                surfaceKeyForCallerType(type) != null -> {
-                    surfaceCallerClasses.add(classDef to surfaceKeyForCallerType(type)!!)
-                    if (type.startsWith(GLASS_UI_SCOPE)) {
-                        findGlassBottomBarExpansionCheck(classDef)?.let { key ->
-                            expansionCheckTargets.add(classDef to key)
-                        }
-                        for (method in classDef.methods) {
-                            val key = methodKey(method)
-                            if (methodContainsSamsungLiftCheck(method)) {
-                                samsungLiftInPlaceTargets.add(classDef to key)
-                            }
-                            if (methodContainsString(method, GLASS_BOTTOM_BAR_PRESS_MARKER)) {
-                                bottomBarVariantTargets.add(classDef to key)
-                            }
-                        }
-                    }
+                type.startsWith("Lcom/x/composer/minimal/") || type.startsWith("Lcom/x/dm/") -> {
+                    surfaceCandidateClasses.add(classDef)
                 }
 
                 type.startsWith(GLASS_UI_SCOPE) -> {
+                    glassUiClasses.add(classDef)
+                    surfaceCandidateClasses.add(classDef)
                     findGlassBottomBarExpansionCheck(classDef)?.let { key ->
                         expansionCheckTargets.add(classDef to key)
                     }
@@ -381,7 +370,15 @@ val liquidGlassNavBarPatch = patch(
                     val n0Type = lensRefs.transparentStyleFactoryRef.definingClass
                     classDefByOrNull(n0Type)?.let { n0Cd ->
                         if (patchN0CSurfaceHooks(mutableClassDefBy(n0Cd), applySurfaceStyleRef, lensRefs.glassStyleType)) {
-                            for ((callerCd, surface) in surfaceCallerClasses) {
+                            for (callerCd in surfaceCandidateClasses) {
+                                val surface = surfaceKeyForCallerType(callerCd.type, classDef.type, n0Type) ?: continue
+                                val hasCall = callerCd.methods.any { m ->
+                                    m.implementation?.instructions?.any { insn ->
+                                        val r = (insn as? ReferenceInstruction)?.reference as? MethodReference
+                                        r != null && isN0GlassModifierCall(r, n0Type)
+                                    } == true
+                                }
+                                if (!hasCall) continue
                                 val callerMut = mutableClassDefBy(callerCd)
                                 for (m in callerMut.methods) {
                                     perSurfaceHooksPatched += wrapN0CallsWithSurface(m, n0Type, surface)
@@ -389,9 +386,11 @@ val liquidGlassNavBarPatch = patch(
                             }
                         }
                     }
-                    classDefByOrNull("Lcom/x/ui/common/glass/s;")?.let { glassSCd ->
-                        if (patchHomeTopBarSurfaceHook(mutableClassDefBy(glassSCd), applySurfaceStyleRef, lensRefs.glassStyleType)) {
+                    for (glassCd in glassUiClasses) {
+                        if (glassCd.type == n0Type) continue
+                        if (patchHomeTopBarSurfaceHook(mutableClassDefBy(glassCd), applySurfaceStyleRef, lensRefs.glassStyleType)) {
                             perSurfaceHooksPatched++
+                            break
                         }
                     }
                 }

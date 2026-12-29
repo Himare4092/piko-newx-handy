@@ -398,7 +398,7 @@ internal fun discoverTouchLensRefs(
                 }
                 if (hazePerfConfigRef == null &&
                     ref.definingClass.startsWith("Lcom/x/compose/core/") &&
-                    p == listOf("Landroidx/compose/runtime/Composer;", "I") &&
+                    (p == listOf("Landroidx/compose/runtime/Composer;", "I") || p == listOf("Landroidx/compose/runtime/Composer;")) &&
                     ref.returnType.startsWith("Ldev/chrisbanes/haze/")
                 ) {
                     hazePerfConfigRef = ref
@@ -524,7 +524,7 @@ internal fun discoverTouchLensRefs(
                     updaterSetRef = ref
                 }
                 if (materializeModifierRef == null &&
-                    ref.definingClass == "Landroidx/compose/ui/a;" &&
+                    ref.definingClass.startsWith("Landroidx/compose/ui/") &&
                     p == listOf("Landroidx/compose/runtime/Composer;", "Landroidx/compose/ui/Modifier;") &&
                     ref.returnType == "Landroidx/compose/ui/Modifier;"
                 ) {
@@ -556,12 +556,6 @@ internal fun discoverTouchLensRefs(
                 }
             }
             is FieldReference -> {
-                if (composerEmptyField == null &&
-                    ref.definingClass == "Landroidx/compose/runtime/m;" &&
-                    ref.name == "a"
-                ) {
-                    composerEmptyField = ref
-                }
                 if (composerImplType != null && ref.definingClass == composerImplType) {
                     if (composerHashField == null && ref.type == "J") {
                         composerHashField = ref
@@ -571,19 +565,24 @@ internal fun discoverTouchLensRefs(
                     }
                 }
                 if (composeNodeFactoryField == null &&
+                    insn.opcode == Opcode.SGET_OBJECT &&
                     ref.definingClass.startsWith("Landroidx/compose/ui/node/") &&
-                    ref.type.startsWith("Landroidx/compose/material3/")
+                    ref.type.startsWith("Landroidx/compose/") &&
+                    classByType(ref.type)?.interfaces?.contains("Lkotlin/jvm/functions/Function0;") == true
                 ) {
                     composeNodeFactoryField = ref
                 }
-                if (ref.definingClass == "Landroidx/compose/ui/node/e;" &&
-                    ref.type.startsWith("Landroidx/compose/runtime/saveable/")
+                if (insn.opcode == Opcode.SGET_OBJECT &&
+                    ref.definingClass.startsWith("Landroidx/compose/ui/node/") &&
+                    classByType(ref.type)?.interfaces?.contains("Lkotlin/jvm/functions/Function2;") == true
                 ) {
                     if (updaterFieldOrder.size < 4) updaterFieldOrder.add(ref)
                 }
                 if (modifierCompanionField == null &&
-                    ref.definingClass == "Landroidx/compose/ui/q;" &&
-                    ref.type == "Landroidx/compose/ui/q;"
+                    insn.opcode == Opcode.SGET_OBJECT &&
+                    ref.definingClass.startsWith("Landroidx/compose/ui/") &&
+                    ref.type == ref.definingClass &&
+                    classByType(ref.definingClass)?.interfaces?.contains("Landroidx/compose/ui/Modifier;") == true
                 ) {
                     modifierCompanionField = ref
                 }
@@ -604,11 +603,33 @@ internal fun discoverTouchLensRefs(
                     }
                 }
                 if (alignmentTopStartField == null &&
-                    ref.definingClass == "Landroidx/compose/ui/b;" &&
-                    ref.name == "a"
+                    insn.opcode == Opcode.SGET_OBJECT &&
+                    ref.definingClass.startsWith("Landroidx/compose/ui/") &&
+                    ref.type.startsWith("Landroidx/compose/ui/") &&
+                    ref.type != ref.definingClass &&
+                    ref.name == "a" &&
+                    (classByType(ref.definingClass)?.staticFields?.count { it.type == ref.type } ?: 0) >= 9
                 ) {
                     alignmentTopStartField = ref
                 }
+            }
+        }
+    }
+
+    // Find Composer.Companion.Empty (first sget-object in Landroidx/compose/runtime/ right after rememberedValue())
+    if (composerRememberReadRef != null) {
+        for (i in insns.indices) {
+            val mRef = (insns[i] as? ReferenceInstruction)?.reference as? MethodReference
+            if (mRef == composerRememberReadRef) {
+                for (j in (i + 1)..minOf(insns.lastIndex, i + 4)) {
+                    if (insns[j].opcode != Opcode.SGET_OBJECT) continue
+                    val fRef = (insns[j] as? ReferenceInstruction)?.reference as? FieldReference ?: continue
+                    if (fRef.definingClass.startsWith("Landroidx/compose/runtime/")) {
+                        composerEmptyField = fRef
+                        break
+                    }
+                }
+                if (composerEmptyField != null) break
             }
         }
     }
@@ -636,7 +657,7 @@ internal fun discoverTouchLensRefs(
     }
 
     // Updater fields from the first node block in c->c: [MeasurePolicy, ResolvedMap, CompositeKeyHash, Modifier]
-    if (updaterFieldOrder.size < 4) return null
+    if (updaterFieldOrder.size < 4) return missing("updaterFieldOrder(${updaterFieldOrder.size}, factory=$composeNodeFactoryField)")
     val setMeasurePolicyField = updaterFieldOrder[0]
     val setResolvedMapField = updaterFieldOrder[1]
     val setCompositeKeyHashField = updaterFieldOrder[2]
@@ -1446,9 +1467,13 @@ private fun addHandyRenderTouchLensMethod(
     b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 2, 0, 3, 0, 0, 0, refs.clipModifierRef))
     b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
 
-    // v4 = t0.d(composer, 0) (HazePerfConfig), v5 = g1.a (All), v7 = 1016
-    b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 2, 0))
-    b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 2, pComposer, 2, 0, 0, 0, refs.hazePerfConfigRef))
+    // v4 = t0.d(composer[, 0]) (HazePerfConfig), v5 = g1.a (All), v7 = 1016
+    if (refs.hazePerfConfigRef.parameterTypes.size == 2) {
+        b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 2, 0))
+        b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 2, pComposer, 2, 0, 0, 0, refs.hazePerfConfigRef))
+    } else {
+        b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, pComposer, 0, 0, 0, 0, refs.hazePerfConfigRef))
+    }
     b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 4))
     b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 5, refs.hazeSelectionAllField))
     b.addInstruction(BuilderInstruction21s(Opcode.CONST_16, 7, HAZE_GLASS_DEFAULT_MASK))

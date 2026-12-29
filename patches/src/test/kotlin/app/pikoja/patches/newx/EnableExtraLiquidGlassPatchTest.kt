@@ -16,9 +16,18 @@ import kotlin.test.assertTrue
 class EnableExtraLiquidGlassPatchTest {
     @Test
     fun `extra Liquid Glass UI and lean Haze flags match, patch, and serialize cleanly on local NewX APKM when present`() {
-        val apkm = File("../apkm/com.twitter.android-12.53.0-prod.01-apkmirror.apkm")
-        if (!apkm.isFile) return
+        val apkmDir = File("../../apkm")
+        val apkmFiles = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }
+            ?.sortedBy { it.name }
+            ?: return
+        if (apkmFiles.isEmpty()) return
 
+        for (apkm in apkmFiles) {
+            verifyExtraLiquidGlassOnApkm(apkm)
+        }
+    }
+
+    private fun verifyExtraLiquidGlassOnApkm(apkm: File) {
         val baseApkBytes = ZipFile(apkm).use { zip ->
             zip.getInputStream(zip.getEntry("base.apk")).readAllBytes()
         }
@@ -36,22 +45,20 @@ class EnableExtraLiquidGlassPatchTest {
                 if (!Regex("classes\\d*\\.dex").matches(entry.name)) continue
                 val dexBytes = zis.readAllBytes()
                 val dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), ByteArrayInputStream(dexBytes))
+                val allFlagsSet = (EXTRA_GLASS_UI_FLAGS + EXTRA_LEAN_HAZE_FLAGS).toSet()
                 for (cd in dex.classes) {
                     val type = cd.type
-                    val inScope = listOf(
-                        "Lcom/x/android/main/",
-                        "Lcom/x/main/",
-                        "Lcom/x/android/haze/",
-                        "Lcom/x/haze/",
-                        "Lcom/x/dm/featureswitches/",
-                        "Lcom/x/media/",
-                        "Lcom/x/promoted/",
-                        "Lcom/x/composer/minimal/",
-                        "Lcom/x/postdetail/",
-                    ).any { type.startsWith(it) }
-                    if (!inScope) continue
-
                     for (m in cd.methods) {
+                        val insns = m.implementation?.instructions ?: continue
+                        val hasFlag = insns.any { insn ->
+                            val op = insn.opcode
+                            (op == com.android.tools.smali.dexlib2.Opcode.CONST_STRING ||
+                                op == com.android.tools.smali.dexlib2.Opcode.CONST_STRING_JUMBO) &&
+                                ((insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                                    ?.reference as? com.android.tools.smali.dexlib2.iface.reference.StringReference)
+                                    ?.string in allFlagsSet
+                        }
+                        if (!hasFlag) continue
                         val matchedUi = EXTRA_GLASS_UI_FLAGS.filter { methodReadsFeatureFlagBoolean(m, it) }
                         val matchedLean = EXTRA_LEAN_HAZE_FLAGS.filter { methodReadsFeatureFlagBoolean(m, it) }
                         if (matchedUi.isEmpty() && matchedLean.isEmpty()) continue
@@ -78,10 +85,10 @@ class EnableExtraLiquidGlassPatchTest {
         }
 
         for (flag in EXTRA_GLASS_UI_FLAGS) {
-            assertTrue((uiCounts[flag] ?: 0) >= 1, "Expected >= 1 read of UI flag $flag, got ${uiCounts[flag]}")
+            assertTrue((uiCounts[flag] ?: 0) >= 1, "[${apkm.name}] Expected >= 1 read of UI flag $flag, got ${uiCounts[flag]}")
         }
         for (flag in EXTRA_LEAN_HAZE_FLAGS) {
-            assertTrue((leanCounts[flag] ?: 0) >= 1, "Expected >= 1 read of lean flag $flag, got ${leanCounts[flag]}")
+            assertTrue((leanCounts[flag] ?: 0) >= 1, "[${apkm.name}] Expected >= 1 read of lean flag $flag, got ${leanCounts[flag]}")
         }
 
         val pool = DexPool(Opcodes.getDefault())

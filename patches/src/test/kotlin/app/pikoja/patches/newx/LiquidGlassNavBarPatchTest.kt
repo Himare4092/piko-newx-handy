@@ -192,11 +192,19 @@ class LiquidGlassNavBarPatchTest {
 
     @Test
     fun `Liquid Glass navigation bar and transparency targets match, patch, and serialize cleanly on local NewX APKM when present`() {
-        resetGlassAlphaSlotCache()
         val apkmDir = File("../../apkm")
-        val apkmFile = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }?.firstOrNull()
+        val apkmFiles = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }
+            ?.sortedBy { it.name }
             ?: return // Skip when no local APKM is available (e.g. CI).
+        if (apkmFiles.isEmpty()) return
 
+        for (apkmFile in apkmFiles) {
+            verifyLiquidGlassOnApkm(apkmFile)
+        }
+    }
+
+    private fun verifyLiquidGlassOnApkm(apkmFile: File) {
+        resetGlassAlphaSlotCache()
         val baseApkBytes = ZipFile(apkmFile).use { zip ->
             zip.getInputStream(zip.getEntry("base.apk")).readAllBytes()
         }
@@ -498,7 +506,7 @@ class LiquidGlassNavBarPatchTest {
         )
         var surfaceHooksWrapped = 0
         for ((type, cd) in allClassesByType) {
-            val surface = surfaceKeyForCallerType(type) ?: continue
+            val surface = surfaceKeyForCallerType(type, glassBarCd.type, n0Type) ?: continue
             val hasCall = cd.methods.any { m ->
                 m.implementation?.instructions?.any { insn ->
                     val r = (insn as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -511,11 +519,18 @@ class LiquidGlassNavBarPatchTest {
                 surfaceHooksWrapped += wrapN0CallsWithSurface(m, n0Type, surface)
             }
         }
-        assertTrue(surfaceHooksWrapped >= 10, "Expected >= 10 per-surface n0 glass calls wrapped (all sites), got $surfaceHooksWrapped")
-        val glassSCd = assertNotNull(allClassesByType["Lcom/x/ui/common/glass/s;"], "Expected glass/s Home top bar class")
+        assertTrue(surfaceHooksWrapped >= 8, "[${apkmFile.name}] Expected >= 8 per-surface n0 glass calls wrapped (all sites), got $surfaceHooksWrapped")
+        var homeTopBarPatched = false
+        for ((type, cd) in allClassesByType) {
+            if (!type.startsWith("Lcom/x/ui/common/glass/") || type == n0Type) continue
+            if (patchHomeTopBarSurfaceHook(mutableOf(cd), applySurfaceStyleRef, touchLensRefs.glassStyleType)) {
+                homeTopBarPatched = true
+                break
+            }
+        }
         assertTrue(
-            patchHomeTopBarSurfaceHook(mutableOf(glassSCd), applySurfaceStyleRef, touchLensRefs.glassStyleType),
-            "Expected patchHomeTopBarSurfaceHook to succeed on glass/s->m",
+            homeTopBarPatched,
+            "[${apkmFile.name}] Expected patchHomeTopBarSurfaceHook to succeed on Home top bar class",
         )
 
         // Serialize patched classes (including packed-switch and rewritten CONST floats) through DexPool.

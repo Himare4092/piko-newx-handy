@@ -44,11 +44,16 @@ private val REGISTER_SURFACE_OPTICS_REF = ImmutableMethodReference(
     "V",
 )
 
-internal fun surfaceKeyForCallerType(type: String): String? = when {
-    type == "Lcom/x/ui/common/glass/c;" -> "navbar"
+internal fun surfaceKeyForCallerType(
+    type: String,
+    glassBottomBarType: String,
+    n0Type: String,
+): String? = when {
+    type == glassBottomBarType -> "navbar"
+    type == n0Type -> null
     type.startsWith("Lcom/x/composer/minimal/") -> "reply"
     type.startsWith("Lcom/x/dm/") -> "dm"
-    type == "Lcom/x/ui/common/glass/h0;" -> "header"
+    type.startsWith(GLASS_UI_SCOPE) -> "header"
     else -> null
 }
 

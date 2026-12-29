@@ -204,9 +204,17 @@ class HideGrokButtonsPatchTest {
     @Test
     fun `all four Grok button targets match and patch cleanly on local NewX APKM when present`() {
         val apkmDir = File("../../apkm")
-        val apkmFile = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }?.firstOrNull()
+        val apkmFiles = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }
+            ?.sortedBy { it.name }
             ?: return // Skip when no local APKM is available (e.g. CI).
+        if (apkmFiles.isEmpty()) return
 
+        for (apkmFile in apkmFiles) {
+            verifyGrokButtonsOnApkm(apkmFile)
+        }
+    }
+
+    private fun verifyGrokButtonsOnApkm(apkmFile: File) {
         val baseApkBytes = ZipFile(apkmFile).use { zip ->
             zip.getInputStream(zip.getEntry("base.apk")).readAllBytes()
         }
@@ -248,7 +256,7 @@ class HideGrokButtonsPatchTest {
                             }
                         }
 
-                        type.startsWith("Lcom/x/urt/items/post/") -> {
+                        type.startsWith("Lcom/x/urt/items/post/") || type.startsWith("Lcom/x/ui/common/post/") -> {
                             for (m in cd.methods) {
                                 if (m.returnType == "Z" && methodContainsString(m, "grok_android_analyze_timelines_enabled")) {
                                     val mut = MutableClass(cd).methods.first { methodKey(it) == methodKey(m) }
@@ -269,12 +277,20 @@ class HideGrokButtonsPatchTest {
                         }
 
                         type.startsWith("Lcom/x/profile/header/") -> {
-                            findToStringFieldName(cd, "ProfileCoverTrailingActions(grok=")?.let { field ->
-                                assertTrue(patchConstructorFieldToNull(MutableClass(cd), field) > 0)
+                            val coverFields = findToStringFieldNames(cd, "ProfileCoverTrailingActions(", listOf("grok", "grokBotOffer"))
+                            if (coverFields.isNotEmpty()) {
+                                val mutClass = MutableClass(cd)
+                                for (field in coverFields) {
+                                    assertTrue(patchConstructorFieldToNull(mutClass, field) > 0)
+                                }
                                 profileCoverMatches++
                             }
-                            findToStringFieldName(cd, "ProfileMenuItems(askGrokItem=")?.let { field ->
-                                assertTrue(patchConstructorFieldToNull(MutableClass(cd), field) > 0)
+                            val menuFields = findToStringFieldNames(cd, "ProfileMenuItems(", listOf("askGrokItem", "grokBotOfferItem"))
+                            if (menuFields.isNotEmpty()) {
+                                val mutClass = MutableClass(cd)
+                                for (field in menuFields) {
+                                    assertTrue(patchConstructorFieldToNull(mutClass, field) > 0)
+                                }
                                 profileMenuMatches++
                             }
                         }

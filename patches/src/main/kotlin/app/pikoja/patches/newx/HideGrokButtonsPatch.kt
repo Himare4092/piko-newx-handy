@@ -25,6 +25,7 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import java.util.logging.Logger
 
 private const val TIMELINE_POST_SCOPE = "Lcom/x/urt/items/post/"
+private const val COMMON_POST_SCOPE = "Lcom/x/ui/common/post/"
 private const val POST_GROK_SCOPE = "Lcom/x/urt/items/post/grok/"
 private const val POST_DETAIL_SCOPE = "Lcom/x/postdetail/"
 private const val PROFILE_HEADER_SCOPE = "Lcom/x/profile/header/"
@@ -37,8 +38,10 @@ private val OPTIONAL_POST_GROK_CTA_FLAGS = setOf(
     "grok_edit_with_grok_button_under_post_preview_enabled",
 )
 
-private const val PROFILE_COVER_GROK_MARKER = "ProfileCoverTrailingActions(grok="
-private const val PROFILE_MENU_GROK_MARKER = "ProfileMenuItems(askGrokItem="
+private const val PROFILE_COVER_PREFIX = "ProfileCoverTrailingActions("
+private val PROFILE_COVER_GROK_FIELDS = listOf("grok", "grokBotOffer")
+private const val PROFILE_MENU_PREFIX = "ProfileMenuItems("
+private val PROFILE_MENU_GROK_FIELDS = listOf("askGrokItem", "grokBotOfferItem")
 
 @Suppress("unused")
 val hideGrokButtonsPatch = patch(
@@ -72,7 +75,7 @@ val hideGrokButtonsPatch = patch(
                     }
                 }
 
-                type.startsWith(TIMELINE_POST_SCOPE) -> {
+                type.startsWith(TIMELINE_POST_SCOPE) || type.startsWith(COMMON_POST_SCOPE) -> {
                     for (method in classDef.methods) {
                         if (method.returnType == "Z" && methodContainsString(method, ANALYZE_TIMELINES_FLAG)) {
                             timelinePostTargets.add(classDef to methodKey(method))
@@ -89,10 +92,10 @@ val hideGrokButtonsPatch = patch(
                 }
 
                 type.startsWith(PROFILE_HEADER_SCOPE) -> {
-                    findToStringFieldName(classDef, PROFILE_COVER_GROK_MARKER)?.let { fieldName ->
+                    for (fieldName in findToStringFieldNames(classDef, PROFILE_COVER_PREFIX, PROFILE_COVER_GROK_FIELDS)) {
                         profileCoverTargets.add(classDef to fieldName)
                     }
-                    findToStringFieldName(classDef, PROFILE_MENU_GROK_MARKER)?.let { fieldName ->
+                    for (fieldName in findToStringFieldNames(classDef, PROFILE_MENU_PREFIX, PROFILE_MENU_GROK_FIELDS)) {
                         profileMenuTargets.add(classDef to fieldName)
                     }
                 }
@@ -246,6 +249,51 @@ internal fun patchFeatureFlagReadToBoolean(
 
 internal fun patchFeatureFlagReadToFalse(method: MutableMethod, flagName: String): Boolean =
     patchFeatureFlagReadToBoolean(method, flagName, false)
+
+/**
+ * Inspects `toString()` for a Kotlin data class whose `toString()` starts with [classPrefix]
+ * (e.g. `"ProfileCoverTrailingActions("`) and returns all instance field names read immediately
+ * after any of [targetFieldNames] (whether first field `"$classPrefix$name="` or subsequent
+ * field `", $name="`).
+ */
+internal fun findToStringFieldNames(
+    classDef: ClassDef,
+    classPrefix: String,
+    targetFieldNames: List<String>,
+): List<String> {
+    val toStringMethod = classDef.methods.firstOrNull {
+        it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
+    } ?: return emptyList()
+
+    val instructions = toStringMethod.implementation?.instructions?.toList() ?: return emptyList()
+    val hasPrefix = instructions.any { insn ->
+        (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+            ((insn as? ReferenceInstruction)?.reference as? StringReference)?.string?.startsWith(classPrefix) == true
+    }
+    if (!hasPrefix) return emptyList()
+
+    val markers = targetFieldNames.flatMap { name -> listOf("$classPrefix$name=", ", $name=") }.toSet()
+    val found = mutableListOf<String>()
+    for (i in instructions.indices) {
+        val insn = instructions[i]
+        if (insn.opcode != Opcode.CONST_STRING && insn.opcode != Opcode.CONST_STRING_JUMBO) continue
+        val ref = (insn as? ReferenceInstruction)?.reference as? StringReference ?: continue
+        if (ref.string !in markers) continue
+
+        val windowEnd = minOf(instructions.size - 1, i + 6)
+        for (j in (i + 1)..windowEnd) {
+            val next = instructions[j]
+            if (next.opcode == Opcode.IGET_OBJECT) {
+                val fieldRef = (next as? ReferenceInstruction)?.reference as? FieldReference ?: continue
+                if (fieldRef.definingClass == classDef.type && fieldRef.name !in found) {
+                    found.add(fieldRef.name)
+                    break
+                }
+            }
+        }
+    }
+    return found
+}
 
 /**
  * Inspects `toString()` for a data-class field marker (e.g. `"ProfileCoverTrailingActions(grok="`)

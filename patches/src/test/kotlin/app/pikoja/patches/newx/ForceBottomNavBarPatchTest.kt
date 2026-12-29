@@ -109,9 +109,17 @@ class ForceBottomNavBarPatchTest {
     @Test
     fun `tablet bottom nav bar targets match, patch, and serialize cleanly on local NewX APKM when present`() {
         val apkmDir = File("../../apkm")
-        val apkmFile = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }?.firstOrNull()
+        val apkmFiles = apkmDir.listFiles { f -> f.isFile && f.name.endsWith(".apkm") }
+            ?.sortedBy { it.name }
             ?: return // Skip when no local APKM is available (e.g. CI).
+        if (apkmFiles.isEmpty()) return
 
+        for (apkmFile in apkmFiles) {
+            verifyTabletBottomNavOnApkm(apkmFile)
+        }
+    }
+
+    private fun verifyTabletBottomNavOnApkm(apkmFile: File) {
         val baseApkBytes = ZipFile(apkmFile).use { zip ->
             zip.getInputStream(zip.getEntry("base.apk")).readAllBytes()
         }

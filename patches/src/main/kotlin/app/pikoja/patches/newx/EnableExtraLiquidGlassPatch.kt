@@ -105,13 +105,27 @@ val enableExtraLiquidGlassPatch = patch(
             return@execute
         }
 
+        val allFlagsSet = (enabledUiFlags + disabledLeanFlags).toSet()
         val flagTargets = mutableListOf<Triple<ClassDef, String, Pair<String, Boolean>>>()
 
         classDefForEach { classDef ->
-            val type = classDef.type
-            if (EXTRA_GLASS_SCOPES.none { type.startsWith(it) }) return@classDefForEach
-
             for (method in classDef.methods) {
+                val insns = method.implementation?.instructions ?: continue
+                var matchedAny = false
+                for (insn in insns) {
+                    val op = insn.opcode
+                    if (op != com.android.tools.smali.dexlib2.Opcode.CONST_STRING &&
+                        op != com.android.tools.smali.dexlib2.Opcode.CONST_STRING_JUMBO
+                    ) continue
+                    val s = ((insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                        ?.reference as? com.android.tools.smali.dexlib2.iface.reference.StringReference)?.string
+                    if (s != null && s in allFlagsSet) {
+                        matchedAny = true
+                        break
+                    }
+                }
+                if (!matchedAny) continue
+
                 val key = methodKey(method)
                 for (flag in enabledUiFlags) {
                     if (methodReadsFeatureFlagBoolean(method, flag)) {
